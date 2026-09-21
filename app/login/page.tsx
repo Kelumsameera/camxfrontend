@@ -18,11 +18,8 @@ import jwt from "jsonwebtoken";
 
 import { FcGoogle } from "react-icons/fc";
 
-// ======================================
-// API
-// ======================================
-
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { apiUrl } from "@/lib/api";
+import { saveAuthState } from "@/lib/auth";
 
 // ======================================
 // TYPES
@@ -58,39 +55,27 @@ export default function LoginPage() {
   // ======================================
 
   const decodeAndSaveUser = (token: string, fallbackRole: string) => {
-    localStorage.setItem("CAMX_TOKEN", token);
+    let authUser: Partial<JWTPayload> & { role?: string; email?: string; name?: string; image?: string } = {
+      role: fallbackRole,
+      email,
+    };
 
     try {
       const decoded = jwt.decode(token) as JWTPayload | null;
 
       if (decoded) {
-        localStorage.setItem(
-          "CAMX_USER",
-          JSON.stringify({
-            name: `${decoded.firstName || ""} ${decoded.lastName || ""}`.trim() || decoded.email,
-
-            email: decoded.email,
-
-            role: decoded.role || fallbackRole,
-
-            image: decoded.image,
-          }),
-        );
+        authUser = {
+          name: `${decoded.firstName || ""} ${decoded.lastName || ""}`.trim() || decoded.email,
+          email: decoded.email,
+          role: decoded.role || fallbackRole,
+          image: decoded.image,
+        };
       }
     } catch (e) {
       console.error("JWT decode error:", e);
-
-      localStorage.setItem(
-        "CAMX_USER",
-        JSON.stringify({
-          role: fallbackRole,
-
-          email,
-        }),
-      );
     }
 
-    window.dispatchEvent(new Event("storage"));
+    saveAuthState(token, authUser);
   };
 
   // ======================================
@@ -102,7 +87,7 @@ export default function LoginPage() {
       try {
         setIsLoading(true);
 
-        const res = await axios.post(`${API}/api/users/google-login`, {
+        const res = await axios.post(apiUrl("/api/users/google-login"), {
           token: response.access_token,
         });
 
@@ -149,7 +134,7 @@ export default function LoginPage() {
     try {
       setIsLoading(true);
 
-      const res = await axios.post(`${API}/api/users/login`, {
+      const res = await axios.post(apiUrl("/api/users/login"), {
         email,
         password,
       });

@@ -6,9 +6,9 @@ import { motion } from "framer-motion";
 import { ShoppingCart, DollarSign, Package, Users, TrendingUp, Boxes, Calendar, Award, RefreshCw } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area, PieChart, Pie, Cell, Legend } from "recharts";
 
-// API URL Setup
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
-const API = API_BASE.endsWith("/") ? API_BASE : `${API_BASE}/`;
+import { apiUrl, normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // ── Types ──────────────────────────────────────────────────────
 type Analytics = {
@@ -102,19 +102,19 @@ export default function AdminAnalyticsPage() {
       };
 
       const [compRes, usersRes, productsRes, categoryRes] = await Promise.all([
-        axios.get(`${API}api/orders/analytics/comprehensive`, {
+        axios.get(apiUrl("/api/orders/analytics/comprehensive", API), {
           signal,
           headers,
         }),
-        axios.get(`${API}api/users/all`, {
+        axios.get(apiUrl("/api/users/all", API), {
           signal,
           headers,
         }),
-        axios.get(`${API}api/products`, {
+        axios.get(apiUrl("/api/products", API), {
           signal,
           headers,
         }),
-        axios.get(`${API}api/products/categories`, {
+        axios.get(apiUrl("/api/products/categories", API), {
           signal,
           headers,
         }),

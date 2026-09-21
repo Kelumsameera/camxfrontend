@@ -6,7 +6,9 @@ import axios from "axios";
 import { Search, Plus, Package, AlertTriangle, TrendingUp, TrendingDown, RefreshCw, ChevronUp, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // category / brand backend eken enne string ekak vidihata witharak nemei —
 // { _id, name, slug } object ekak vidihatath enna puluwan (populated reference).

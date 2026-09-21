@@ -8,7 +8,9 @@ import Services from "@/app/components/Services";
 import ServicesSection from "./components/ServicesSection";
 import Providers from "./components/Providers";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 type Product = {
   _id: string;

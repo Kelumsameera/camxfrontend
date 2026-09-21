@@ -6,11 +6,9 @@ import Image from "next/image";
 import { Search, ShieldCheck, ShieldX } from "lucide-react";
 import toast from "react-hot-toast";
 
-// ======================================
-// API
-// ======================================
+import { normalizeApiBase } from "@/lib/api";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // ======================================
 // TYPES

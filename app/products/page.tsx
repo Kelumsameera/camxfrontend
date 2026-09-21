@@ -9,7 +9,9 @@ import ProductCard from "@/app/components/ProductCard";
 import ProductsSidebar from "@/app/components/ProductsSidebar";
 import PriceRangeSlider from "@/app/components/PriceRangeSlider";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 const DEFAULT_MAX_PRICE = 500000;
 
 // Backend eken category/brand string ekak vidihata witharak nemei —

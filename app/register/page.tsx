@@ -16,7 +16,8 @@ import toast from "react-hot-toast";
 
 import { FcGoogle } from "react-icons/fc";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { apiUrl } from "@/lib/api";
+import { saveAuthState } from "@/lib/auth";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function RegisterPage() {
     setMessage("");
 
     try {
-      const response = await axios.post(`${API}/users/register`, {
+      const response = await axios.post(apiUrl("/api/users/"), {
         name,
         email,
         phone,
@@ -53,14 +54,8 @@ export default function RegisterPage() {
       });
 
       if (response.data.token) {
-        localStorage.setItem("CAMX_TOKEN", response.data.token);
+        saveAuthState(response.data.token, response.data.user || { email, name, phone });
       }
-
-      if (response.data.user) {
-        localStorage.setItem("CAMX_USER", JSON.stringify(response.data.user));
-      }
-
-      window.dispatchEvent(new Event("storage"));
 
       toast.success("Account created successfully!");
 
@@ -87,19 +82,13 @@ export default function RegisterPage() {
       try {
         setLoading(true);
 
-        const res = await axios.post(`${API}/api/users/google-login`, {
+        const res = await axios.post(apiUrl("/api/users/google-login"), {
           token: response.access_token,
         });
 
         if (res.data.token) {
-          localStorage.setItem("CAMX_TOKEN", res.data.token);
+          saveAuthState(res.data.token, res.data.user || { email: res.data.email, role: res.data.role || "user" });
         }
-
-        if (res.data.user) {
-          localStorage.setItem("CAMX_USER", JSON.stringify(res.data.user));
-        }
-
-        window.dispatchEvent(new Event("storage"));
 
         toast.success("Google Login Successful!");
 

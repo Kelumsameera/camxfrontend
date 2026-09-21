@@ -4,6 +4,8 @@ import axios from "axios";
 
 import { useEffect, useState } from "react";
 
+import { normalizeApiBase } from "@/lib/api";
+
 import Loader from "../components/Loader";
 
 import ViewOrderInfoCustomer from "../components/ViewOrderInfoCustomer";
@@ -57,7 +59,7 @@ export default function OrdersPage() {
 
   const [loading, setLoading] = useState(true);
 
-  const API = process.env.NEXT_PUBLIC_API_BASE;
+  const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
   // ======================================
   // LOAD ORDERS

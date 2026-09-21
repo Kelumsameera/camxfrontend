@@ -7,8 +7,10 @@ import mammoth from "mammoth";
 import { useEffect, useState, useCallback, type ChangeEvent } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { sanitizeHtml } from "@/lib/sanitize";
+import { normalizeApiBase } from "@/lib/api";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // =========================
 // CATEGORY TREE TYPES & UTILS
@@ -494,7 +496,7 @@ export default function AdminProductsPage() {
               {/* TEMPLATE PREVIEW */}
               {editingProduct?.specifications?.featureData && (
                 <div className="md:col-span-2 mt-4 rounded-3xl border border-border bg-white dark:bg-neutral-900 p-6 overflow-x-auto">
-                  <div className="prose prose-sm max-w-none prose-table:w-full prose-table:border prose-td:border prose-th:border prose-td:p-2 prose-th:p-2 dark:prose-invert" dangerouslySetInnerHTML={{ __html: editingProduct.specifications?.featureData || "" }} />
+                  <div className="prose prose-sm max-w-none prose-table:w-full prose-table:border prose-td:border prose-th:border prose-td:p-2 prose-th:p-2 dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeHtml(editingProduct.specifications?.featureData || "") }} />
                 </div>
               )}
             </div>

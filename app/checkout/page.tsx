@@ -7,54 +7,17 @@ import Image from "next/image";
 import axios from "axios";
 import { Truck, CheckCircle2, ArrowLeft, CreditCard, Landmark } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+import { assertSupportedPaymentMethod, type PaymentMethod } from "@/lib/payments";
 
-// ======================================
-// PAYHERE TYPES & GLOBAL DECLARATION
-// ======================================
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
-type PayHerePaymentParams = {
-  sandbox: boolean;
-  merchant_id: string;
-  return_url?: string;
-  cancel_url?: string;
-  notify_url: string;
-  order_id: string;
-  items: string;
-  amount: string;
-  currency: string;
-  hash: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-  country: string;
-};
-
-declare global {
-  interface Window {
-    payhere: {
-      onCompleted: (orderId: string) => void;
-      onDismissed: () => void;
-      onError: (error: string) => void;
-      startPayment: (paymentParams: PayHerePaymentParams) => void;
-    };
-  }
-}
-
-// Bank transfer details shown to the customer — replace with your real bank info.
-const BANK_DETAILS = {
+const BANK_ACCOUNT = {
   bankName: "Commercial Bank of Ceylon",
   accountName: "CAMX (Pvt) Ltd",
   accountNumber: "0000 0000 0000",
   branch: "Colombo 03",
 };
-
-// ======================================
-// TYPES
-// ======================================
 
 type CartItem = {
   _id: string;
@@ -64,57 +27,6 @@ type CartItem = {
   image: string;
   quantity: number;
 };
-
-type PaymentMethod = "COD" | "CARD" | "BankTransfer";
-
-type PayHereHashResponse = {
-  sandbox: boolean;
-  merchant_id: string;
-  order_id: string;
-  amount: string;
-  currency: string;
-  hash: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-};
-
-// ======================================
-// PAYHERE SDK LOADER
-// ======================================
-
-function loadPayHereScript(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new Error("PayHere can only be loaded in the browser"));
-      return;
-    }
-
-    if (window.payhere) {
-      resolve();
-      return;
-    }
-
-    const existing = document.getElementById("payhere-sdk") as HTMLScriptElement | null;
-
-    if (existing) {
-      existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject(new Error("Failed to load PayHere SDK")));
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.id = "payhere-sdk";
-    script.src = "https://www.payhere.lk/lib/payhere.js";
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load PayHere SDK"));
-    document.body.appendChild(script);
-  });
-}
 
 // ======================================
 // COMPONENT
@@ -142,6 +54,10 @@ export default function CheckoutPage() {
   const [district, setDistrict] = useState("Colombo");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+  const [bankTransferReference, setBankTransferReference] = useState("");
+  const [bankTransferDate, setBankTransferDate] = useState("");
+  const [bankTransferAmount, setBankTransferAmount] = useState("");
+  const [bankTransferProofName, setBankTransferProofName] = useState("");
 
   // ======================================
   // DISTRICTS
@@ -182,88 +98,12 @@ export default function CheckoutPage() {
   const shipping = cartItems.length > 0 ? 0.0 : 0;
   const total = subtotal + shipping;
 
-  // ======================================
-  // PAYHERE: POLL FOR CONFIRMED STATUS
-  // ======================================
-  const pollPaymentStatus = async (orderId: string, attempt = 0) => {
-    const MAX_ATTEMPTS = 8;
+  const safePaymentMethod = assertSupportedPaymentMethod(paymentMethod);
 
-    try {
-      const { data } = await axios.get(`${API}/api/payments/payhere/status/${orderId}`);
-
-      if (data.paymentStatus === "Paid") {
-        localStorage.removeItem("CAMX_CART");
-        window.dispatchEvent(new Event("storage"));
-        setOrderProcessing(false);
-        setOrderSuccess(true);
-        return;
-      }
-
-      if (["Failed", "Cancelled", "Chargedback"].includes(data.paymentStatus)) {
-        setOrderProcessing(false);
-        setErrorMessage("Payment was not successful. Please try again or choose another payment method.");
-        return;
-      }
-    } catch (error) {
-      console.error("Payment status poll error:", error);
-    }
-
-    if (attempt < MAX_ATTEMPTS) {
-      setTimeout(() => pollPaymentStatus(orderId, attempt + 1), 2000);
-    } else {
-      setOrderProcessing(false);
-      setErrorMessage("We're still confirming your payment with the bank. Please check 'My Orders' shortly before trying again.");
-    }
-  };
-
-  // ======================================
-  // PAYHERE: START PAYMENT POPUP
-  // ======================================
-  const initiatePayHerePayment = async (orderId: string) => {
-    try {
-      await loadPayHereScript();
-
-      const { data: hashData } = await axios.post<PayHereHashResponse>(`${API}/api/payments/payhere/hash`, { orderId });
-
-      Object.assign(window.payhere, {
-        onCompleted: (completedOrderId: string) => {
-          pollPaymentStatus(completedOrderId);
-        },
-        onDismissed: () => {
-          setOrderProcessing(false);
-          setErrorMessage("Payment was cancelled. You can try again whenever you're ready.");
-        },
-        onError: (error: string) => {
-          setOrderProcessing(false);
-          setErrorMessage(`Payment error: ${error}`);
-        },
-      });
-
-      window.payhere.startPayment({
-        sandbox: hashData.sandbox,
-        merchant_id: hashData.merchant_id,
-        return_url: undefined,
-        cancel_url: undefined,
-        notify_url: `${API}/api/payments/payhere/notify`,
-        order_id: hashData.order_id,
-        items: `CAMX Order #${hashData.order_id}`,
-        amount: hashData.amount,
-        currency: hashData.currency,
-        hash: hashData.hash,
-        first_name: hashData.first_name,
-        last_name: hashData.last_name,
-        email: hashData.email,
-        phone: hashData.phone,
-        address: hashData.address,
-        city: hashData.city,
-        country: "Sri Lanka",
-      });
-    } catch (error) {
-      console.error("PayHere init error:", error);
-      setOrderProcessing(false);
-      setErrorMessage("Could not start the payment. Please try again.");
-    }
-  };
+  const paymentOptions = [
+    { value: "COD" as const, label: "Cash on Delivery", desc: "Pay when your order arrives", icon: <Truck size={18} /> },
+    { value: "BANK_TRANSFER" as const, label: "Bank Transfer", desc: "Manual bank transfer pending verification", icon: <Landmark size={18} /> },
+  ];
 
   // ======================================
   // PLACE ORDER
@@ -275,6 +115,17 @@ export default function CheckoutPage() {
     setErrorMessage("");
 
     try {
+      if (paymentMethod === "BANK_TRANSFER") {
+        if (!bankTransferReference.trim() || !bankTransferDate || !bankTransferAmount.trim()) {
+          throw new Error("Please provide the bank transfer reference number, transfer date, and transfer amount.");
+        }
+
+        const transferAmount = Number(bankTransferAmount);
+        if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
+          throw new Error("Transfer amount must be a valid positive number.");
+        }
+      }
+
       const orderPayload = {
         name,
         email,
@@ -283,10 +134,25 @@ export default function CheckoutPage() {
         city,
         district,
         notes,
-        paymentMethod,
+        paymentMethod: safePaymentMethod,
+        paymentStatus: paymentMethod === "BANK_TRANSFER" ? "pending_verification" : "pending",
         subtotal,
         shipping,
         total,
+        paymentDetails:
+          paymentMethod === "BANK_TRANSFER"
+            ? {
+                bankName: BANK_ACCOUNT.bankName,
+                accountName: BANK_ACCOUNT.accountName,
+                accountNumber: BANK_ACCOUNT.accountNumber,
+                branch: BANK_ACCOUNT.branch,
+                transferReference: bankTransferReference,
+                transferDate: bankTransferDate,
+                transferredAmount: Number(bankTransferAmount),
+                proofName: bankTransferProofName || null,
+                proofSubmitted: Boolean(bankTransferProofName),
+              }
+            : null,
         items: cartItems.map((item) => ({
           productId: item.productId || item._id,
           name: item.name,
@@ -299,17 +165,7 @@ export default function CheckoutPage() {
       const token = localStorage.getItem("CAMX_TOKEN");
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const response = await axios.post(`${API}/api/orders/checkout`, orderPayload, { headers });
-
-      const createdOrderId: string | undefined = response.data?.order?._id || response.data?._id || response.data?.orderId;
-
-      if (paymentMethod === "CARD") {
-        if (!createdOrderId) {
-          throw new Error("Order was created but no order ID was returned, so payment could not be started.");
-        }
-        await initiatePayHerePayment(createdOrderId);
-        return;
-      }
+      await axios.post(`${API}/api/orders/checkout`, orderPayload, { headers });
 
       localStorage.removeItem("CAMX_CART");
       window.dispatchEvent(new Event("storage"));
@@ -318,7 +174,6 @@ export default function CheckoutPage() {
     } catch (error) {
       console.error("Order submission error:", error);
       if (axios.isAxiosError(error)) {
-        console.log("BACKEND ERROR DATA:", error.response?.data);
         setErrorMessage(error.response?.data?.message || "Failed to place order.");
       } else {
         setErrorMessage(error instanceof Error ? error.message : "Unexpected error occurred.");
@@ -348,25 +203,8 @@ export default function CheckoutPage() {
           <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 size={42} className="text-green-500" />
           </div>
-          <h1 className="text-3xl font-black text-neutral-900 dark:text-white">{paymentMethod === "CARD" ? "Payment Successful" : "Order Successful"}</h1>
-          <p className="mt-4 text-neutral-500 dark:text-gray-400">{paymentMethod === "BankTransfer" ? "Your order has been placed. Please complete the bank transfer using the details provided — we'll confirm your order once payment is received." : "Your order has been placed successfully."}</p>
-
-          {paymentMethod === "BankTransfer" && (
-            <div className="mt-6 rounded-2xl border border-border bg-neutral-50 dark:bg-white/5 p-4 text-left text-sm space-y-1">
-              <p>
-                <span className="font-bold">Bank:</span> {BANK_DETAILS.bankName}
-              </p>
-              <p>
-                <span className="font-bold">Account Name:</span> {BANK_DETAILS.accountName}
-              </p>
-              <p>
-                <span className="font-bold">Account No:</span> {BANK_DETAILS.accountNumber}
-              </p>
-              <p>
-                <span className="font-bold">Branch:</span> {BANK_DETAILS.branch}
-              </p>
-            </div>
-          )}
+          <h1 className="text-3xl font-black text-neutral-900 dark:text-white">Order Successful</h1>
+          <p className="mt-4 text-neutral-500 dark:text-gray-400">{paymentMethod === "BANK_TRANSFER" ? "Your order has been placed. Bank transfer payment is pending verification by our team." : "Your order has been placed successfully and will be paid for on delivery."}</p>
 
           <button onClick={() => router.push("/")} className="mt-8 w-full h-12 rounded-xl bg-secondary text-white font-bold hover:opacity-90 transition">
             Continue Shopping
@@ -435,36 +273,45 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                {/* PAYMENT METHOD */}
                 <div className="bg-white dark:bg-card border border-border rounded-3xl p-8">
                   <h2 className="text-2xl font-black flex items-center gap-3 mb-6">
                     <CreditCard size={22} className="text-secondary" />
                     Payment Method
                   </h2>
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    {[
-                      { value: "COD" as const, label: "Cash on Delivery", desc: "Pay when it arrives", icon: <Truck size={18} /> },
-                      { value: "CARD" as const, label: "Card Payment", desc: "Visa / Master via PayHere", icon: <CreditCard size={18} /> },
-                      { value: "BankTransfer" as const, label: "Bank Transfer", desc: "Pay via bank deposit", icon: <Landmark size={18} /> },
-                    ].map((opt) => (
-                      <button key={opt.value} type="button" onClick={() => setPaymentMethod(opt.value)} className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition ${paymentMethod === opt.value ? "border-secondary bg-secondary/5" : "border-border hover:border-neutral-300"}`}>
-                        <span className={paymentMethod === opt.value ? "text-secondary" : "text-neutral-400"}>{opt.icon}</span>
-                        <span className="font-bold text-sm">{opt.label}</span>
-                        <span className="text-xs text-neutral-500">{opt.desc}</span>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    {paymentOptions.map((option) => (
+                      <button key={option.value} type="button" onClick={() => setPaymentMethod(option.value)} className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition ${paymentMethod === option.value ? "border-secondary bg-secondary/5" : "border-border hover:border-neutral-300"}`}>
+                        <span className={paymentMethod === option.value ? "text-secondary" : "text-neutral-400"}>{option.icon}</span>
+                        <span className="font-bold text-sm">{option.label}</span>
+                        <span className="text-xs text-neutral-500">{option.desc}</span>
                       </button>
                     ))}
                   </div>
-                  {paymentMethod === "BankTransfer" && (
-                    <div className="mt-5 rounded-2xl border border-border bg-neutral-50 dark:bg-white/5 p-4 text-sm space-y-1">
+
+                  {paymentMethod === "BANK_TRANSFER" && (
+                    <div className="mt-5 rounded-2xl border border-border bg-neutral-50 dark:bg-white/5 p-4 text-sm space-y-3">
                       <p className="font-bold">Bank Transfer Details</p>
-                      <p>Bank: {BANK_DETAILS.bankName}</p>
-                      <p>Account Name: {BANK_DETAILS.accountName}</p>
-                      <p>Account No: {BANK_DETAILS.accountNumber}</p>
-                      <p>Branch: {BANK_DETAILS.branch}</p>
-                      <p className="text-neutral-500 mt-2">Please use your name as the payment reference. We&apos;ll confirm your order once payment is received.</p>
+                      <p>Bank: {BANK_ACCOUNT.bankName}</p>
+                      <p>Account Name: {BANK_ACCOUNT.accountName}</p>
+                      <p>Account Number: {BANK_ACCOUNT.accountNumber}</p>
+                      <p>Branch: {BANK_ACCOUNT.branch}</p>
+
+                      <div className="grid gap-3 pt-2">
+                        <input type="text" required value={bankTransferReference} onChange={(e) => setBankTransferReference(e.target.value)} placeholder="Transfer reference number" className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <input type="date" required value={bankTransferDate} onChange={(e) => setBankTransferDate(e.target.value)} className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
+                          <input type="number" min="0" step="0.01" required value={bankTransferAmount} onChange={(e) => setBankTransferAmount(e.target.value)} placeholder="Transferred amount" className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
+                        </div>
+                        <label className="block text-xs text-neutral-500">
+                          Optional payment slip / proof
+                          <input type="file" className="mt-2 block w-full text-sm text-neutral-500 file:mr-4 file:rounded-xl file:border-0 file:bg-secondary/10 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-secondary" onChange={(e) => setBankTransferProofName(e.target.files?.[0]?.name || "")} />
+                        </label>
+                      </div>
+
+                      <p className="text-xs text-neutral-500">The submitted amount is not treated as proof of payment. The transfer will remain pending verification until an authorized admin confirms it.</p>
                     </div>
                   )}
-                  {paymentMethod === "CARD" && <p className="mt-5 text-xs text-neutral-500">You&apos;ll be redirected to a secure PayHere payment popup to complete your card payment (sandbox mode for testing).</p>}
                 </div>
               </div>
 
@@ -508,9 +355,8 @@ export default function CheckoutPage() {
                   {/* ERROR */}
                   {errorMessage && <div className="mt-6 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-semibold">{errorMessage}</div>}
 
-                  {/* BUTTON */}
                   <button type="submit" disabled={orderProcessing} className="mt-8 w-full h-14 rounded-2xl bg-secondary text-white font-black hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100">
-                    {orderProcessing ? (paymentMethod === "CARD" ? "Redirecting to Payment..." : "Placing Order...") : `Place Order - LKR ${total.toLocaleString()}`}
+                    {orderProcessing ? "Placing Order..." : `Place Order - LKR ${total.toLocaleString()}`}
                   </button>
                 </div>
               </div>
@@ -556,7 +402,7 @@ export default function CheckoutPage() {
                     <span className="font-bold">District:</span> {district}
                   </p>
                   <p>
-                    <span className="font-bold">Payment:</span> {paymentMethod === "COD" ? "Cash on Delivery" : paymentMethod === "CARD" ? "Card Payment (PayHere)" : "Bank Transfer"}
+                    <span className="font-bold">Payment:</span> {paymentMethod === "BANK_TRANSFER" ? "Bank Transfer (pending verification)" : "Cash on Delivery"}
                   </p>
                 </div>
               </div>
@@ -597,7 +443,7 @@ export default function CheckoutPage() {
                 disabled={orderProcessing}
                 className="flex-1 h-12 rounded-2xl bg-secondary text-white font-black hover:opacity-90 transition disabled:opacity-50"
               >
-                {orderProcessing ? "Processing..." : paymentMethod === "CARD" ? "Proceed to Payment" : "Confirm Order"}
+                {orderProcessing ? "Processing..." : "Confirm Order"}
               </button>
             </div>
           </div>

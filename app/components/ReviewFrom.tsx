@@ -25,7 +25,9 @@ interface Props {
   productId: string;
 }
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 export default function Reviews({ productId }: Props) {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -88,7 +90,6 @@ export default function Reviews({ productId }: Props) {
         title,
         comment,
         rating,
-        verified: true,
       });
 
       // RESET

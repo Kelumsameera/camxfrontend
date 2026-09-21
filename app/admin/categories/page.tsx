@@ -4,8 +4,9 @@ import { useState, useEffect, useMemo, useCallback, FormEvent } from "react";
 import axios from "axios";
 import { FolderPlus, Trash2, Search, Layers, ChevronRight, ChevronDown, Pencil, X } from "lucide-react";
 
-// Use your actual environment variable if set, otherwise fallback for local dev
-const API = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // =========================
 // TYPES

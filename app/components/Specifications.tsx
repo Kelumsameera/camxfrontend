@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 
+import { sanitizeHtml } from "@/lib/sanitize";
+
 type Feature = {
   title: string;
   value: string;
@@ -16,18 +18,16 @@ type Props = {
 
 export default function Specifications({ specifications }: Props) {
   let features: Feature[] = [];
-  let isHtml = false;
+  const featureSource = specifications?.featureData ?? "";
+  const sanitizedFeatureData = sanitizeHtml(featureSource);
+  const isHtml = sanitizedFeatureData.length > 0 && /<\/?[a-z][\s\S]*>/i.test(sanitizedFeatureData);
 
   try {
-    if (specifications?.featureData) {
-      if (specifications.featureData.includes("<table") || specifications.featureData.includes("<p") || specifications.featureData.includes("<div")) {
-        isHtml = true;
-      } else {
-        features = JSON.parse(specifications.featureData);
-      }
+    if (featureSource && !isHtml) {
+      features = JSON.parse(featureSource);
     }
   } catch (error) {
-    console.log(error);
+    console.warn("Failed to parse specification payload:", error);
   }
 
   if (!isHtml && !features.length) return null;
@@ -54,7 +54,7 @@ export default function Specifications({ specifications }: Props) {
               [&_tr:nth-child(odd)]:bg-neutral-50 dark:[&_tr:nth-child(odd)]:bg-white/2
               [&_img]:max-w-full [&_img]:rounded-xl
             "
-            dangerouslySetInnerHTML={{ __html: specifications?.featureData || "" }}
+            dangerouslySetInnerHTML={{ __html: sanitizedFeatureData }}
           />
         </div>
       ) : (

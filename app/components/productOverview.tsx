@@ -17,7 +17,9 @@ import Specifications from "./Specifications";
 import ShippingInfo from "./ShippingInfo";
 import ProductDescriptionSection from "./ProductDescriptionSection";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // ======================================
 // TYPES
@@ -247,7 +249,6 @@ export default function ProductOverview({ id }: Props) {
         title: reviewData.title,
         comment: reviewData.body,
         rating: reviewData.rating,
-        verified: false,
       });
 
       const savedReview = response.data.review;

@@ -12,6 +12,7 @@ import ThemeToggle from "../components/ThemeToggle";
 
 import UserData from "../components/userData";
 import { FcComboChart } from "react-icons/fc";
+import { clearAuthState, readStoredToken, readStoredUser } from "@/lib/auth";
 
 // ======================================
 // COMPONENT
@@ -23,19 +24,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
 
   // ======================================
   // AUTH CHECK
   // ======================================
 
   useEffect(() => {
-    const token = localStorage.getItem("CAMX_TOKEN");
+    const validateAdminAccess = () => {
+      const token = readStoredToken();
+      const user = readStoredUser<{ role?: string }>();
 
-    const user = localStorage.getItem("CAMX_USER");
+      if (!token || !user) {
+        clearAuthState();
+        router.replace("/login");
+        return;
+      }
 
-    if (!token || !user) {
-      router.push("/login");
-    }
+      if (String(user.role || "").toLowerCase() !== "admin") {
+        router.replace("/");
+        return;
+      }
+
+      setAuthReady(true);
+    };
+
+    validateAdminAccess();
+    window.addEventListener("storage", validateAdminAccess);
+
+    return () => window.removeEventListener("storage", validateAdminAccess);
   }, [router]);
 
   // ======================================
@@ -117,12 +134,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // ======================================
 
   const handleLogout = () => {
-    localStorage.removeItem("CAMX_TOKEN");
-
-    localStorage.removeItem("CAMX_USER");
-
+    clearAuthState();
     router.push("/");
   };
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-neutral-50 dark:bg-background text-neutral-900 dark:text-white">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-secondary border-t-transparent" />
+          <p className="text-sm font-semibold text-neutral-500 dark:text-neutral-400">Verifying admin access...</p>
+        </div>
+      </div>
+    );
+  }
 
   // ======================================
   // UI

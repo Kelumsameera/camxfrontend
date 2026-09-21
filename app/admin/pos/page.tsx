@@ -64,8 +64,12 @@ export default function AdminPOSPage() {
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [discountPercent, setDiscountPercent] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "ONLINE">("CASH");
-  const [customerName, setCustomerName] = useState("Walk-in Customer");
+  const [customerName, setCustomerName] = useState("Shop Customer");
   const [customerPhone, setCustomerPhone] = useState("");
+  // Mobile only: which panel is active, since products + cart can't both
+  // be full-height on a small screen. Desktop (lg+) always shows both
+  // side-by-side and ignores this.
+  const [mobileView, setMobileView] = useState<"products" | "cart">("products");
 
   // FETCH
   useEffect(() => {
@@ -117,6 +121,8 @@ export default function AdminPOSPage() {
       }
       return [...prev, { ...product, cartQuantity: 1 }];
     });
+    // On mobile, jumping to the cart after every tap would be annoying —
+    // instead the floating "View Cart" bar (below) gives them a way over.
   };
 
   const updateQuantity = (productId: string, action: "increase" | "decrease") => {
@@ -146,6 +152,7 @@ export default function AdminPOSPage() {
     setCustomerPhone("");
     setOrderSuccess(false);
     setLastOrderId(null);
+    setMobileView("products");
   };
 
   // CHECKOUT
@@ -197,12 +204,29 @@ export default function AdminPOSPage() {
       </div>
 
       {/* 💻 MAIN SCREEN SECTION */}
-      <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-neutral-50 dark:bg-background font-sans print:hidden">
-        {/* ══ LEFT PANEL ══ */}
-        <div className="flex flex-1 flex-col overflow-hidden border-r border-neutral-200 dark:border-border">
+      {/* Mobile: panels stack (flex-col) and only one is shown at a time via
+          mobileView, switched by the tab bar below. Desktop (lg+): both
+          panels sit side-by-side (flex-row) and are always visible, same
+          as before. */}
+      <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-neutral-50 font-sans dark:bg-background print:hidden lg:flex-row">
+        {/* MOBILE TAB SWITCHER (hidden on lg+) */}
+        <div className="flex shrink-0 border-b border-neutral-200 bg-white dark:border-border dark:bg-card lg:hidden">
+          <button onClick={() => setMobileView("products")} className={`flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition ${mobileView === "products" ? "border-b-2 border-secondary text-secondary" : "text-neutral-400"}`}>
+            <Package size={15} />
+            Products
+          </button>
+          <button onClick={() => setMobileView("cart")} className={`relative flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition ${mobileView === "cart" ? "border-b-2 border-secondary text-secondary" : "text-neutral-400"}`}>
+            <ShoppingCart size={15} />
+            Cart
+            {totalItems > 0 && <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[9px] font-black text-white">{totalItems}</span>}
+          </button>
+        </div>
+
+        {/* ══ LEFT PANEL — PRODUCTS ══ */}
+        <div className={`min-h-0 flex-1 flex-col overflow-hidden border-neutral-200 dark:border-border lg:flex lg:border-r ${mobileView === "products" ? "flex" : "hidden"}`}>
           {/* TOP BAR */}
-          <div className="shrink-0 space-y-4 border-b border-neutral-200 bg-white px-6 py-4 dark:border-border dark:bg-card">
-            <div className="flex items-center justify-between">
+          <div className="shrink-0 space-y-4 border-b border-neutral-200 bg-white px-4 py-4 dark:border-border dark:bg-card sm:px-6">
+            <div className="hidden items-center justify-between lg:flex">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/10">
                   <Tags size={17} className="text-secondary" />
@@ -242,7 +266,7 @@ export default function AdminPOSPage() {
           </div>
 
           {/* PRODUCT GRID */}
-          <div className="flex-1 overflow-y-auto p-5">
+          <div className="flex-1 overflow-y-auto p-4 pb-24 sm:p-5 lg:pb-5">
             {loading ? (
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -286,8 +310,24 @@ export default function AdminPOSPage() {
           </div>
         </div>
 
-        {/* ══ RIGHT PANEL ══ */}
-        <div className="relative flex w-full flex-col bg-white dark:bg-card lg:w-105 xl:w-115">
+        {/* FLOATING "VIEW CART" BAR — mobile only, shown over the products
+            panel so the total is always one tap away without switching
+            tabs manually. Hidden once the cart tab is already active. */}
+        {mobileView === "products" && cart.length > 0 && (
+          <button onClick={() => setMobileView("cart")} className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between gap-3 rounded-2xl bg-secondary px-5 py-3.5 text-white shadow-xl shadow-secondary/30 lg:hidden">
+            <span className="flex items-center gap-2 text-sm font-bold">
+              <ShoppingCart size={16} />
+              {totalItems} item{totalItems !== 1 ? "s" : ""}
+            </span>
+            <span className="flex items-center gap-1 text-sm font-black">
+              Rs {grandTotal.toLocaleString()}
+              <ChevronRight size={16} />
+            </span>
+          </button>
+        )}
+
+        {/* ══ RIGHT PANEL — CART ══ */}
+        <div className={`relative min-h-0 flex-1 flex-col bg-white dark:bg-card lg:flex lg:w-105 lg:flex-none xl:w-115 ${mobileView === "cart" ? "flex" : "hidden"}`}>
           {/* SUCCESS OVERLAY */}
           <AnimatePresence>
             {orderSuccess && (
@@ -354,13 +394,16 @@ export default function AdminPOSPage() {
           </div>
 
           {/* CART ITEMS */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+          <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
             <AnimatePresence>
               {cart.length === 0 ? (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex h-full flex-col items-center justify-center gap-3 text-neutral-300 dark:text-neutral-600">
                   <ShoppingCart size={56} strokeWidth={1} />
                   <p className="text-sm font-semibold">Cart is empty</p>
-                  <p className="text-xs opacity-70">Click a product to add it</p>
+                  <p className="text-xs opacity-70">Tap a product to add it</p>
+                  <button onClick={() => setMobileView("products")} className="mt-2 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-white lg:hidden">
+                    Browse Products
+                  </button>
                 </motion.div>
               ) : (
                 cart.map((item) => (

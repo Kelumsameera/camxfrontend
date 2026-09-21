@@ -5,8 +5,10 @@ import Image from "next/image";
 import mammoth from "mammoth";
 import { ChangeEvent, FormEvent, useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import { sanitizeHtml } from "@/lib/sanitize";
+import { normalizeApiBase } from "@/lib/api";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // =========================
 // CATEGORY TREE TYPES
@@ -550,7 +552,7 @@ export default function ProductAddPage() {
                 </button>
               </div>
               <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-border overflow-x-auto">
-                <div className="prose prose-sm max-w-none prose-table:w-full prose-table:border prose-table:border-collapse prose-td:border prose-th:border prose-td:p-3 prose-th:p-3 prose-th:bg-neutral-100 dark:prose-invert dark:prose-th:bg-neutral-800" dangerouslySetInnerHTML={{ __html: featureData }} />
+                <div className="prose prose-sm max-w-none prose-table:w-full prose-table:border prose-table:border-collapse prose-td:border prose-th:border prose-td:p-3 prose-th:p-3 prose-th:bg-neutral-100 dark:prose-invert dark:prose-th:bg-neutral-800" dangerouslySetInnerHTML={{ __html: sanitizeHtml(featureData) }} />
               </div>
             </div>
           )}

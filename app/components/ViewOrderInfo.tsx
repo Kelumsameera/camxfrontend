@@ -12,7 +12,9 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import { X, User, Mail, Phone, Home, ClipboardList, ShoppingBag, Calendar, FileText, CreditCard, Eye } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // ======================================
 // TYPES

@@ -4,7 +4,9 @@ import Link from "next/link";
 import ProductCard from "@/app/components/ProductCard";
 import { useEffect, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE;
+import { normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 type Product = {
   _id: string;

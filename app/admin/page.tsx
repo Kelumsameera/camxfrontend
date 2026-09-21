@@ -6,9 +6,9 @@ import axios from "axios";
 import { motion, type Transition } from "framer-motion";
 import { Boxes, PackagePlus, ShoppingCart, Users, TrendingUp, DollarSign, Package, ArrowUpRight, Clock, ChevronRight, Tags, BarChart2 } from "lucide-react";
 
-// API URL Setup (කලින් පිටුවේ මෙන් නිවැරදි කර ඇත)
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
-const API = API_BASE.endsWith("/") ? API_BASE : `${API_BASE}/`;
+import { apiUrl, normalizeApiBase } from "@/lib/api";
+
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 type QuickStat = {
   label: string;
@@ -68,19 +68,19 @@ export default function AdminPage() {
         };
 
         const [compRes, usersRes, productsRes, ordersRes] = await Promise.allSettled([
-          axios.get(`${API}api/orders/analytics/comprehensive`, {
+          axios.get(apiUrl("/api/orders/analytics/comprehensive", API), {
             headers,
           }),
 
-          axios.get(`${API}api/users/all`, {
+          axios.get(apiUrl("/api/users/all", API), {
             headers,
           }),
 
-          axios.get(`${API}api/products`, {
+          axios.get(apiUrl("/api/products", API), {
             headers,
           }),
 
-          axios.get(`${API}api/orders`, {
+          axios.get(apiUrl("/api/orders", API), {
             headers,
           }),
         ]);

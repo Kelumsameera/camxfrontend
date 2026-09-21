@@ -51,6 +51,10 @@ export default function ProductCard({ product }: Props) {
   // =========================
   const discount = product.labelPrice && product.labelPrice > product.price ? Math.round((1 - product.price / product.labelPrice) * 100) : null;
 
+  const averageRating = typeof product.rating === "number" && Number.isFinite(product.rating) ? product.rating : null;
+  const reviewCount = typeof product.reviews === "number" && Number.isFinite(product.reviews) ? product.reviews : 0;
+  const hasReviews = averageRating !== null && averageRating > 0 && reviewCount > 0;
+
   const inStock = product.stock === undefined || product.stock > 0;
   const lowStock = product.stock !== undefined && product.stock > 0 && product.stock <= 5;
   const href = `/products/${product.productId || product._id}`;
@@ -250,9 +254,10 @@ export default function ProductCard({ product }: Props) {
       {/* CONTENT */}
       <div className="flex flex-1 flex-col p-4">
         {/* BRAND */}
-        <div className="mb-1.5 flex items-center justify-between">
+        <div className="mb-1.5">
           <span
             className="
+              block
               text-[10px]
               font-black
               uppercase
@@ -262,28 +267,31 @@ export default function ProductCard({ product }: Props) {
           >
             {product.brand || "CAMX"}
           </span>
-
-          {product.rating && (
-            <span
-              className="
-                flex
-                items-center
-                gap-1
-                text-[11px]
-                font-semibold
-                text-amber-500
-              "
-            >
-              <FaStar size={10} />
-              {product.rating.toFixed(1)}
-            </span>
-          )}
         </div>
 
         {/* NAME */}
         <Link href={href}>
           <h3 className="line-clamp-2 min-h-7 text-[11px] font-semibold leading-4 text-neutral-800 transition hover:text-secondary dark:text-white">{product.name}</h3>
         </Link>
+
+        <div className="mt-1.5 flex min-h-4.5 items-center gap-1.5 text-[10px] text-amber-500">
+          {hasReviews ? (
+            <>
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const filled = averageRating !== null && averageRating >= star;
+                  const halfFilled = averageRating !== null && averageRating >= star - 0.5 && averageRating < star && averageRating > 0;
+
+                  return <FaStar key={star} size={9} className={filled ? "text-amber-400" : halfFilled ? "text-amber-300" : "text-neutral-300 dark:text-neutral-600"} />;
+                })}
+              </div>
+              <span className="font-semibold text-neutral-700 dark:text-neutral-100">{averageRating!.toFixed(1)}</span>
+              <span className="text-neutral-500 dark:text-neutral-400">({reviewCount})</span>
+            </>
+          ) : (
+            <span className="text-[10px] text-neutral-400 dark:text-neutral-500">No reviews yet</span>
+          )}
+        </div>
 
         {/* PRICE */}
         <div className="mt-1.5 flex items-baseline gap-1.5">
