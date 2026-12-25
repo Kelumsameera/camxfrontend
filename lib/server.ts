@@ -21,13 +21,14 @@ async function read<T>(path: string, fallback: T, revalidate = 60, tags: string[
   }
 }
 
-const NO_SETTINGS: Settings = { announcement: "", promoTitle: "", promoText: "", promoLink: "", contactPhone: "", contactEmail: "", contactAddress: "", facebook: "", instagram: "", youtube: "", linkedin: "", shipping: null };
+const NO_SETTINGS: Settings = { announcement: "", promoTitle: "", promoText: "", promoLink: "", contactPhone: "", contactEmail: "", contactAddress: "", facebook: "", instagram: "", youtube: "", linkedin: "", shipping: null, marketing: { ga4: "", googleAds: "", googleAdsPurchase: "", metaPixel: "", googleVerification: "", metaVerification: "" } };
 
 export type HomeProducts = { featured: Product[]; newArrivals: Product[]; onSale: Product[]; bestSellers: Product[]; trending: Product[] };
 export type ProductPage = { products: Product[]; page: number; total: number; totalPages: number };
 export type Facets = { brands: { name: string; count: number }[]; minPrice: number; maxPrice: number };
 
-export const getSettings = cache(() => read<Settings>("/api/settings", NO_SETTINGS, 60, ["content"]));
+// Filled up with the defaults, so a page still renders while the API is one version behind.
+export const getSettings = cache(async () => ({ ...NO_SETTINGS, ...(await read<Partial<Settings>>("/api/settings", {}, 60, ["content"])) }));
 export const getCategories = cache(() => read<CategoryNode[]>("/api/categories/tree", []));
 // Published content for everyone; the latest draft for an editor who opened a preview (see app/preview).
 export const getContent = cache(async <K extends ContentKey>(key: K): Promise<ContentOf<K>> => {

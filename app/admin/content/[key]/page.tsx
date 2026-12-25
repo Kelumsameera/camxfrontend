@@ -1,10 +1,9 @@
 "use client";
 
-import axios from "axios";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { dateTime, send } from "@/lib/admin";
+import { dateTime, previewPass, refreshStore, send } from "@/lib/admin";
 import { defaultContent } from "@/lib/content/defaults";
 import { EDITORS, isContentKey, moved, PERIOD, SECTIONS } from "@/lib/content/fields";
 import type { ContentKey, HomeContent, Section, SectionType } from "@/lib/content/types";
@@ -27,14 +26,14 @@ function HomeSections({ value, onChange }: { value: Section[]; onChange: (value:
         const kind = SECTIONS[section.type];
         const title = "title" in section.data && section.data.title ? `${kind.label}: ${section.data.title}` : kind.label;
         return (
-          <details key={section.id} className="panel">
-            <summary className="flex cursor-pointer items-center justify-between gap-3 py-1 pl-5 pr-1"><span className="min-w-0 truncate font-medium">{title}{!section.visible && <span className="ml-2"><Badge tone="plain">Hidden</Badge></span>}{(section.startsAt || section.endsAt) && <span className="ml-2"><Badge tone="warn">Scheduled</Badge></span>}</span><span onClick={(event) => event.preventDefault()}><ItemTools name={title} index={index} count={value.length} onMove={(to) => onChange(moved(value, index, to))} onRemove={() => { if (window.confirm(`Remove “${title}”?`)) onChange(value.filter((_, at) => at !== index)); }} /></span></summary>
+          <div key={section.id} className="relative"><details className="panel">
+            <summary className="flex cursor-pointer items-center justify-between gap-3 min-h-13 py-1 pl-5 pr-36"><span className="min-w-0 truncate font-medium">{title}{!section.visible && <span className="ml-2"><Badge tone="plain">Hidden</Badge></span>}{(section.startsAt || section.endsAt) && <span className="ml-2"><Badge tone="warn">Scheduled</Badge></span>}</span></summary>
             <div className="space-y-5 border-t border-border p-5">
               <Check label="Show this section" checked={section.visible} onChange={(visible) => change(index, { visible })} />
               <Fields fields={kind.fields} value={section.data as unknown as Value} onChange={(data) => change(index, { data })} />
               <Fields fields={PERIOD} value={{ startsAt: section.startsAt, endsAt: section.endsAt }} onChange={(period) => change(index, period)} />
             </div>
-          </details>
+          </details><div className="absolute right-1 top-1"><ItemTools name={title} index={index} count={value.length} onMove={(to) => onChange(moved(value, index, to))} onRemove={() => { if (window.confirm(`Remove “${title}”?`)) onChange(value.filter((_, at) => at !== index)); }} /></div></div>
         );
       })}
       <div className="flex flex-wrap items-end gap-3"><Field label="Add a section"><select value={type} onChange={(event) => setType(event.target.value as SectionType)} className="field w-auto">{Object.entries(SECTIONS).map(([key, section]) => <option key={key} value={key}>{section.label}</option>)}</select></Field><button type="button" onClick={() => onChange([...value, { id: `${type}-${Date.now().toString(36)}`, type, visible: true, startsAt: null, endsAt: null, data: SECTIONS[type].blank() } as unknown as Section])} className="btn btn-outline">Add</button></div>
@@ -64,27 +63,25 @@ function Editor({ contentKey, entry, settings, reload }: { contentKey: ContentKe
     setValue(saved.draft); setVersion(saved.draftVersion); setDirty(false);
     return saved.draftVersion;
   }
-  const pass = async () => (await send<{ token: string }>("post", "/api/content/preview", {}, ""))?.token;
   const run = async (work: () => Promise<unknown>) => { setBusy(true); try { await work(); } finally { setBusy(false); } };
   // The tab is opened first: browsers block windows opened after waiting for an answer.
   const preview = () => {
     const name = `camx-preview-${contentKey}`;
     const tab = window.open("", name);
     void run(async () => {
-      const token = !dirty || (await save()) !== null ? await pass() : null;
+      const token = !dirty || (await save()) !== null ? await previewPass() : null;
       if (!token) return tab?.close();
       const form = Object.assign(document.createElement("form"), { method: "post", action: "/preview", target: name });
       for (const [key, data] of Object.entries({ token, path })) form.append(Object.assign(document.createElement("input"), { type: "hidden", name: key, value: data }));
       document.body.append(form); form.submit(); form.remove();
     });
   };
-  const refresh = async () => { const token = await pass(); if (token) await axios.post("/preview/refresh", {}, { headers: { "x-preview-token": token } }).catch(() => null); };
   const publish = () => run(async () => {
     const current = dirty || !entry.draft ? await save() : version;
     if (current === null || !(await send("post", `${base}/publish`, { draftVersion: current, note }, "Published."))) return;
-    await refresh(); await reload();
+    await refreshStore(); await reload();
   });
-  const restore = (number: number) => run(async () => { if (window.confirm(`Go back to version ${number}? It is published at once and your current draft is replaced.`) && await send("post", `${base}/revisions/${number}/restore`, { draftVersion: version }, "Restored.")) { await refresh(); await reload(); } });
+  const restore = (number: number) => run(async () => { if (window.confirm(`Go back to version ${number}? It is published at once and your current draft is replaced.`) && await send("post", `${base}/revisions/${number}/restore`, { draftVersion: version }, "Restored.")) { await refreshStore(); await reload(); } });
 
   return (
     <div className="grid items-start gap-8 xl:grid-cols-[1fr_20rem]">

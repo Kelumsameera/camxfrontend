@@ -8,6 +8,7 @@ import OrderDetails, { StatusPill } from "@/app/components/OrderDetails";
 import { apiUrl, buildApiHeaders } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import type { Order } from "@/lib/orders";
+import { REASONS } from "@/lib/support";
 import { useApi } from "@/lib/useApi";
 
 export default function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,9 +19,9 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const reason = new FormData(event.currentTarget).get("reason");
+    const { reason, category } = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
-    try { const { data } = await axios.post(apiUrl(`/api/orders/${id}/${action}`), action === "return" ? { reason } : {}, { headers: buildApiHeaders() }); toast.success(data.message); setAction(null); await reload(); }
+    try { const { data } = await axios.post(apiUrl(`/api/orders/${id}/${action}`), action === "return" ? { reason, category } : {}, { headers: buildApiHeaders() }); toast.success(data.message || "Return requested. You can follow it under Support."); setAction(null); await reload(); }
     catch (problem) { toast.error(errorMessage(problem, "Unable to update this order.")); }
     finally { setBusy(false); }
   }
@@ -38,12 +39,12 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
               <button type="button" onClick={() => window.print()} className="btn btn-outline">Print invoice</button>
               {order.canCancel && <button type="button" onClick={() => setAction("cancel")} className="btn btn-outline">Cancel order</button>}
               {order.canReturn && <button type="button" onClick={() => setAction("return")} className="btn btn-outline">Request a return</button>}
-              <Link href={`/contact?subject=${encodeURIComponent(`Order ${order.orderId}`)}`} className="btn btn-outline">Get help</Link>
+              {["delivered", "COMPLETED", "fulfilled"].includes(order.status) && <Link href={`/support?type=warranty&order=${encodeURIComponent(order.orderId)}`} className="btn btn-outline">Warranty claim</Link>}<Link href={`/support?type=order&order=${encodeURIComponent(order.orderId)}&subject=${encodeURIComponent(`Order ${order.orderId}`)}`} className="btn btn-outline">Get help</Link>
             </div>
             {action && (
               <form onSubmit={submit} className="panel mt-6 p-6 print:hidden">
                 <h2 className="text-lg font-semibold">{action === "cancel" ? "Cancel this order?" : "Request a return"}</h2>
-                {action === "cancel" ? <p className="mt-2 text-subtle">This cannot be undone.{order.paymentMethod === "BANK_TRANSFER" && " If you have already transferred the money, contact us about the refund."}</p> : <label className="field-label mt-4">What is wrong with the item?<textarea name="reason" required minLength={3} maxLength={500} className="field mt-1.5" /></label>}
+                {action === "cancel" ? <p className="mt-2 text-subtle">This cannot be undone.{order.paymentMethod === "BANK_TRANSFER" && " If you have already transferred the money, contact us about the refund."}</p> : <><label className="field-label mt-4">Why are you returning it?<select name="category" className="field mt-1.5">{Object.entries(REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="field-label mt-4">Tell us more<textarea name="reason" required minLength={5} maxLength={500} className="field mt-1.5" /></label></>}
                 <div className="mt-5 flex flex-wrap gap-3"><button disabled={busy} className={`btn ${action === "cancel" ? "btn-danger" : "btn-primary"}`}>{busy ? "Please wait…" : action === "cancel" ? "Cancel order" : "Send request"}</button><button type="button" onClick={() => setAction(null)} className="btn btn-outline">Go back</button></div>
               </form>
             )}

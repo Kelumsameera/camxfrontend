@@ -1,18 +1,28 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { send } from "@/lib/admin";
+import toast from "react-hot-toast";
+import { refreshStore, send } from "@/lib/admin";
 import { DISTRICTS, type Settings } from "@/lib/shop";
+import { hasPermission, useUser } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { AdminPage, Field, LoadState } from "../ui";
 
-const SECTIONS: { title: string; fields: [Exclude<keyof Settings, "shipping">, string, number, string?][] }[] = [
+const SECTIONS: { title: string; fields: [Exclude<keyof Settings, "shipping" | "marketing">, string, number, string?][] }[] = [
   { title: "Contact details", fields: [["contactPhone", "Phone", 30], ["contactEmail", "Email", 254], ["contactAddress", "Address", 200]] },
   { title: "Social links", fields: [["facebook", "Facebook", 300], ["instagram", "Instagram", 300], ["youtube", "YouTube", 300], ["linkedin", "LinkedIn", 300]] },
 ];
 
+const TAGS: [keyof Settings["marketing"], string, string, string][] = [
+  ["ga4", "Google Analytics 4", "Looks like G-XXXXXXXXXX", "G-[A-Z0-9]{4,15}"], ["metaPixel", "Meta Pixel", "The number from Events Manager", "\\d{10,20}"],
+  ["googleAds", "Google Ads", "Looks like AW-123456789", "AW-\\d{6,15}"], ["googleAdsPurchase", "Google Ads purchase label", "The part after the slash in the conversion's “send to”", "[\\w\\-]{6,60}"],
+  ["googleVerification", "Google Search Console code", "Only the content value of the HTML tag", "[\\w=\\-]{20,100}"], ["metaVerification", "Meta domain verification code", "Only the content value of the HTML tag", "[a-z0-9]{20,100}"],
+];
+
 function SettingsForm({ settings }: { settings: Settings }) {
-  const { shipping, ...initial } = settings;
+  const { shipping, marketing, ...initial } = settings;
+  const mayTag = hasPermission(useUser(), "settings");
+  const [tags, setTags] = useState(marketing);
   const [text, setText] = useState(initial);
   const [flat, setFlat] = useState(shipping ? String(shipping.flatRate) : "");
   const [free, setFree] = useState(shipping?.freeThreshold != null ? String(shipping.freeThreshold) : "");
@@ -22,7 +32,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
     event.preventDefault();
     setSaving(true);
     const districtRates = Object.fromEntries(Object.entries(rates).filter(([, rate]) => rate !== "").map(([name, rate]) => [name, Number(rate)]));
-    await send("put", "/api/settings", { ...text, ...(flat !== "" && { shipping: { flatRate: Number(flat), freeThreshold: free === "" ? null : Number(free), districtRates } }) }, "Settings saved. The store updates within a few minutes.");
+    if (await send("put", "/api/settings", { ...text, ...(mayTag && { marketing: tags }), ...(flat !== "" && { shipping: { flatRate: Number(flat), freeThreshold: free === "" ? null : Number(free), districtRates } }) }, "")) { await refreshStore(); toast.success("Settings saved."); }
     setSaving(false);
   }
   return (
@@ -32,6 +42,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <div className="clear-both grid gap-4 sm:grid-cols-2"><Field label="Standard charge" hint={shipping ? "Used where a district has no rate of its own." : "Not set, so the store uses its built-in rates. Enter a charge to replace them."}><input type="number" min="0" value={flat} onChange={(event) => setFlat(event.target.value)} className="field" /></Field><Field label="Free delivery from" hint="Leave empty to always charge"><input type="number" min="0" disabled={flat === ""} value={free} onChange={(event) => setFree(event.target.value)} className="field" /></Field></div>
         <details className="mt-5"><summary className="link cursor-pointer">District rates</summary><div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{DISTRICTS.map((name) => <Field key={name} label={name}><input type="number" min="0" disabled={flat === ""} placeholder={flat || undefined} value={rates[name] ?? ""} onChange={(event) => setRates({ ...rates, [name]: event.target.value })} className="field" /></Field>)}</div></details>
       </fieldset>
+      {mayTag && <fieldset className="panel p-5"><legend className="float-left mb-1 w-full text-lg font-semibold">Statistics and advertising</legend><p className="clear-both mb-4 text-sm text-subtle">These tags load only for visitors who accept cookies. Leave a field empty to switch it off.</p>
+        <div className="grid gap-4 sm:grid-cols-2">{TAGS.map(([name, label, hint, pattern]) => <Field key={name} label={label} hint={hint}><input value={tags[name]} pattern={pattern} title={hint} maxLength={100} onChange={(event) => setTags({ ...tags, [name]: event.target.value.trim() })} className="field" /></Field>)}</div></fieldset>}
       <button disabled={saving} className="btn btn-primary">{saving ? "Saving…" : "Save settings"}</button>
     </form>
   );

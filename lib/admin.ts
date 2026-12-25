@@ -54,3 +54,11 @@ export function download(name: string, data: BlobPart, type = "text/csv;charset=
 }
 
 export const dateTime = (value?: string | null) => (value ? new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+
+// A short-lived pass that proves to this site that the person may edit its content.
+export const previewPass = async () => (await send<{ token: string }>("post", "/api/content/preview", {}, ""))?.token;
+// Shows saved changes to visitors at once instead of after a minute or two.
+export async function refreshStore(): Promise<void> {
+  const token = await previewPass();
+  if (token) await axios.post("/preview/refresh", {}, { headers: { "x-preview-token": token } }).catch(() => null);
+}

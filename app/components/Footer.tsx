@@ -6,9 +6,10 @@ import { usePathname } from "next/navigation";
 import { Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Youtube } from "lucide-react";
 import type { SiteContent } from "@/lib/content/types";
 import { whatsappHref, type Settings } from "@/lib/shop";
+import { openCookieSettings } from "./ConsentBanner";
 import NewsletterForm from "./NewsletterForm";
 
-export default function Footer({ settings, site }: { settings: Settings; site: SiteContent }) {
+export default function Footer({ settings, site, cookies }: { settings: Settings; site: SiteContent; cookies: boolean }) {
   const pathname = usePathname();
   if (pathname?.startsWith("/admin")) return null;
   const phone = settings.contactPhone || "+94 72 240 0123";
@@ -40,7 +41,7 @@ export default function Footer({ settings, site }: { settings: Settings; site: S
           </nav>
         ))}
       </div>
-      <p className="shell border-t border-white/10 py-6 text-sm">© {new Date().getFullYear()} CAMX.lk. All rights reserved.{site.footer.note && ` ${site.footer.note}`}</p>
+      <p className="shell border-t border-white/10 py-6 text-sm">© {new Date().getFullYear()} CAMX.lk. All rights reserved.{site.footer.note && ` ${site.footer.note}`}{cookies && <button type="button" onClick={openCookieSettings} className="ml-4 min-h-11 underline hover:text-white">Cookie settings</button>}</p>
     </footer>
   );
 }

@@ -49,6 +49,7 @@ export type Settings = {
   contactPhone: string; contactEmail: string; contactAddress: string;
   facebook: string; instagram: string; youtube: string; linkedin: string;
   shipping: { flatRate: number; freeThreshold: number | null; districtRates: Record<string, number> } | null;
+  marketing: { ga4: string; googleAds: string; googleAdsPurchase: string; metaPixel: string; googleVerification: string; metaVerification: string };
 };
 
 export type HomeReview = { _id: string; name: string; rating: number; title: string; comment: string; verified: boolean; productId?: { name: string; productId: string } };

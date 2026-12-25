@@ -45,3 +45,13 @@ export async function addToCart(page: Page, productId: string) {
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.CAMX_CART || "[]").length)).toBeGreaterThan(0);
 }
+// Calls the API the way the site does, with the page's own session and CSRF token.
+export function api<T>(page: Page, method: string, url: string, data?: object, headers: Record<string, string> = {}): Promise<T> {
+  return page.evaluate(async ([method, url, data, headers]) => {
+    const token = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] || "";
+    const response = await fetch(url, { method, headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(token), ...headers }, body: data && JSON.stringify(data) });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`${response.status} ${JSON.stringify(body)}`);
+    return body;
+  }, [method, url, data, headers] as const);
+}

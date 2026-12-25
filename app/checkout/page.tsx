@@ -9,7 +9,7 @@ import CouponField from "../components/CouponField";
 import EmptyState from "../components/EmptyState";
 import OrderDetails from "../components/OrderDetails";
 import Totals from "../components/Totals";
-import { track, trackPurchase } from "@/lib/analytics";
+import { attribution, track, trackPurchase } from "@/lib/analytics";
 import { apiUrl, buildApiHeaders } from "@/lib/api";
 import { isSignedIn, useUser } from "@/lib/auth";
 import { cartLines, lineKey, setCart, useCart, useHydrated } from "@/lib/bag";
@@ -72,12 +72,12 @@ export default function CheckoutPage() {
     setBusy(true); setError("");
     try {
       const payload = {
-        ...values, email, notes, items: cartLines(cart), paymentMethod: method, expectedTotal: quote.total, ...(quote.couponCode ? { couponCode: quote.couponCode } : {}),
+        ...values, email, notes, items: cartLines(cart), paymentMethod: method, expectedTotal: quote.total, attribution: attribution(), ...(quote.couponCode ? { couponCode: quote.couponCode } : {}),
         ...(method === "BANK_TRANSFER" ? { paymentDetails: { transferReference: transfer.reference, transferDate: transfer.date, transferredAmount: quote.total } } : {}),
       };
       const { data } = await axios.post<{ order: Order }>(apiUrl("/api/orders/checkout"), payload, { headers: await checkoutHeaders("customer", payload) });
       clearCheckoutAttempt("customer");
-      trackPurchase(data.order);
+      if (method !== "CARD") trackPurchase(data.order); // Card orders are reported once PayHere has confirmed the payment.
       if (saveAddress && user) await axios.post(apiUrl("/api/users/addresses"), values, { headers: buildApiHeaders() }).catch(() => {});
       setPlaced(data.order);
       setCart([]);

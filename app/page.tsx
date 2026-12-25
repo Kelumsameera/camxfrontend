@@ -132,7 +132,7 @@ export default async function HomePage() {
   return (
     <main>
       <JsonLd data={{ "@context": "https://schema.org", "@type": "WebSite", name: "CAMX.lk", url: SITE_URL, potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/products?q={search_term_string}`, "query-input": "required name=search_term_string" } }} />
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "Store", name: "CAMX.lk", url: SITE_URL, image: `${SITE_URL}/logo.png`, telephone: settings.contactPhone || "+94722400123", email: settings.contactEmail || "info@camx.lk", address: { "@type": "PostalAddress", streetAddress: settings.contactAddress || "187/B/1 Colombo - Horana Road, Bokundara", addressLocality: "Piliyandala", addressCountry: "LK" } }} />
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "Store", name: "CAMX.lk", url: SITE_URL, image: `${SITE_URL}/logo.png`, telephone: settings.contactPhone || "+94722400123", email: settings.contactEmail || "info@camx.lk", address: { "@type": "PostalAddress", streetAddress: settings.contactAddress || "187/B/1 Colombo - Horana Road, Bokundara", addressLocality: "Piliyandala", addressCountry: "LK" }, sameAs: [settings.facebook, settings.instagram, settings.youtube, settings.linkedin].filter(Boolean) }} />
       {firstHero < 0 && <h1 className="sr-only">CAMX.lk</h1>}
       {sections.map(render)}
     </main>

@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useState } from "react";
 import { Toaster } from "react-hot-toast";
+import type { Tags } from "@/lib/analytics";
 import BagSync from "./components/BagSync";
 import ConsentBanner from "./components/ConsentBanner";
 import SessionGuard from "./components/SessionGuard";
@@ -22,7 +23,7 @@ const getInitialTheme = (): string => {
   }
 };
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children, tags }: { children: React.ReactNode; tags: Tags }) {
   // Initialize state directly from the helper to avoid cascading hook renders
   const [theme, setThemeState] = useState<string>(getInitialTheme);
 
@@ -49,8 +50,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       <SessionGuard />
       <BagSync />
-      <ConsentBanner />
-      <Toaster position="top-right" containerStyle={{ top: 88 }} toastOptions={{ duration: 4000 }} />
+      <Suspense><ConsentBanner tags={tags} /></Suspense>
+      <Toaster position="top-right" containerClassName="print:hidden" containerStyle={{ top: 88 }} toastOptions={{ duration: 4000 }} />
     </ThemeContext.Provider>
   );
 }

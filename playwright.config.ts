@@ -17,11 +17,13 @@ export default defineConfig({
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { outputFolder: ".e2e/report", open: "never" }]] : "list",
-  use: { baseURL: SITE, channel, trace: "retain-on-failure", screenshot: "only-on-failure" },
+  use: { baseURL: SITE, channel, actionTimeout: 10_000, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
     { name: "setup", testMatch: /.*\.setup\.ts/ },
-    { name: "desktop", testIgnore: /(\.setup|layout\.spec)\.ts/, dependencies: ["setup"], use: { ...devices["Desktop Chrome"], channel } },
-    { name: "layout", testMatch: /layout\.spec\.ts/, dependencies: ["setup"], use: { ...devices["Desktop Chrome"], channel } },
+    { name: "desktop", testIgnore: /(\.setup|layout\.spec|marketing\.spec)\.ts/, dependencies: ["setup"], use: { ...devices["Desktop Chrome"], channel } },
+    { name: "layout", testMatch: /layout\.spec\.ts/, fullyParallel: true, dependencies: ["setup"], use: { ...devices["Desktop Chrome"], channel } },
+    // Switches tracking tags on for the whole shop, so it runs after everything else.
+    { name: "tags", testMatch: /marketing\.spec\.ts/, dependencies: process.env.E2E_ALONE ? ["setup"] : ["setup", "desktop", "layout"], use: { ...devices["Desktop Chrome"], channel } },
   ],
   webServer: [
     { name: "api", command: "node scripts/seed.mjs --reset && node index.js", cwd: BACKEND, url: `${API}/health/ready`, reuseExistingServer: false, timeout: 60_000,

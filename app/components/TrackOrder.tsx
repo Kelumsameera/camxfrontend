@@ -2,6 +2,7 @@
 
 import axios from "axios";
 import { useState, type FormEvent } from "react";
+import { trackPurchase } from "@/lib/analytics";
 import { apiUrl } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import type { Order } from "@/lib/orders";
@@ -18,7 +19,7 @@ export default function TrackOrder({ initialId, payment }: { initialId: string; 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     setBusy(true); setError("");
-    try { const { data } = await axios.post(apiUrl("/api/orders/track"), { orderId, email }); setOrder(data.order); }
+    try { const { data } = await axios.post(apiUrl("/api/orders/track"), { orderId, email }); setOrder(data.order); if (payment === "return" && data.order.paymentMethod === "CARD" && data.order.paymentStatus === "Paid") trackPurchase(data.order); }
     catch (problem) { setOrder(null); setError(errorMessage(problem, "Unable to look up this order.")); }
     finally { setBusy(false); }
   }

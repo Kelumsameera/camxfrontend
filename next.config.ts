@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 // React only needs eval, and the local API only needs plain http, during development.
 const dev = process.env.NODE_ENV !== "production";
 
-// The configured API is always reachable, even over http when testing a production build locally.
-const apiOrigin = URL.canParse(process.env.NEXT_PUBLIC_API_BASE ?? "") ? ` ${new URL(process.env.NEXT_PUBLIC_API_BASE!).origin}` : "";
+// Pages only talk to this site, the image upload and, after consent, the statistics and advertising tags.
+const GOOGLE = "https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://google.com https://www.googleadservices.com https://pagead2.googlesyndication.com";
 
 const nextConfig: NextConfig = {
   async headers() {
@@ -21,13 +21,13 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value:
               "default-src 'self'; " +
-              `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://www.google-analytics.com https://accounts.google.com/gsi/client; ` +
+              `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://connect.facebook.net https://accounts.google.com/gsi/client; ` +
               "worker-src 'self' blob:; " +
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; " +
               "font-src 'self' data: https://fonts.gstatic.com; " +
               "img-src 'self' data: https: blob:; " +
-              `connect-src 'self' https:${apiOrigin}${dev ? " http: ws:" : ""}; ` +
-              "frame-src 'self' https://www.google.com https://accounts.google.com/gsi/ https://www.youtube-nocookie.com; " +
+              `connect-src 'self' https://api.cloudinary.com https://accounts.google.com/gsi/ ${GOOGLE} https://www.facebook.com https://connect.facebook.net${dev ? " http: ws:" : ""}; ` +
+              "frame-src 'self' https://www.google.com https://accounts.google.com/gsi/ https://td.doubleclick.net https://www.googletagmanager.com https://www.youtube-nocookie.com; " +
               "object-src 'none'; " +
               "base-uri 'self'; " +
               "form-action 'self' https://sandbox.payhere.lk https://www.payhere.lk;",

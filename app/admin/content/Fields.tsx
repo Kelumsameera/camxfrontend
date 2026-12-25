@@ -59,10 +59,10 @@ function ListField({ field, value, onChange }: { field: FieldDef; value: Value[]
       {value.map((entry, index) => {
         const name = String(entry.heading || entry.title || entry.label || entry.name || `${item} ${index + 1}`);
         return (
-          <details key={index} open={!entry.heading && !entry.title && !entry.label && !entry.name} className="rounded-2xl border border-border">
-            <summary className="flex cursor-pointer items-center justify-between gap-3 py-1 pl-4 pr-1"><span className="min-w-0 truncate font-medium">{name}</span><span onClick={(event) => event.preventDefault()}><ItemTools name={name} index={index} count={value.length} onMove={(to) => onChange(moved(value, index, to))} onRemove={() => onChange(value.filter((_, at) => at !== index))} /></span></summary>
+          <div key={index} className="relative"><details open={!entry.heading && !entry.title && !entry.label && !entry.name} className="rounded-2xl border border-border">
+            <summary className="flex cursor-pointer items-center justify-between gap-3 min-h-13 py-1 pl-4 pr-36"><span className="min-w-0 truncate font-medium">{name}</span></summary>
             <div className="border-t border-border p-4"><Fields fields={field.fields || []} value={entry} onChange={(next) => onChange(value.map((current, at) => (at === index ? next : current)))} /></div>
-          </details>
+          </details><div className="absolute right-1 top-1"><ItemTools name={name} index={index} count={value.length} onMove={(to) => onChange(moved(value, index, to))} onRemove={() => onChange(value.filter((_, at) => at !== index))} /></div></div>
         );
       })}
       {value.length < (field.max || 50) && <button type="button" onClick={() => onChange([...value, (field.blank?.() || {}) as Value])} className="btn btn-outline"><Plus size={16} aria-hidden />Add {item.toLowerCase()}</button>}
