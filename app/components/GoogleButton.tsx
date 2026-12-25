@@ -1,31 +1,42 @@
 "use client";
 
-import { useGoogleLogin } from "@react-oauth/google";
+import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import axios from "axios";
-import { FcGoogle } from "react-icons/fc";
+import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
-type Props = { onToken: (token: string) => Promise<void>; onError: (message: string) => void; disabled?: boolean };
+export type SignInResult = { mfaRequired?: boolean; user?: import("@/lib/session").Profile };
+type Props = { path?: string; divider?: boolean; onDone: (result: SignInResult) => void | Promise<void>; onError: (message: string) => void };
 
-export default function GoogleButton(props: Props) {
-  // Without a client ID the Google window can only fail, so the button is not offered.
-  return process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? <Button {...props} /> : null;
-}
+// Google's own button. It returns an ID token that our server verifies; nothing here is trusted.
+export default function GoogleButton({ path = "/api/users/google-login", divider = true, onDone, onError }: Props) {
+  const [setup, setSetup] = useState<{ clientId: string; nonce: string } | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  // Each token is accepted once, so every attempt needs a new nonce.
+  const prepare = useCallback(async () => {
+    try { const { data } = await axios.get(apiUrl("/api/users/google/nonce")); setSetup(data.enabled ? { clientId: data.clientId, nonce: data.nonce } : null); }
+    catch { setSetup(null); }
+  }, []);
+  useEffect(() => { queueMicrotask(prepare); }, [prepare]);
+  if (!setup) return null;
 
-function Button({ onToken, onError, disabled }: Props) {
-  const login = useGoogleLogin({
-    onSuccess: async ({ access_token }) => {
-      try { const { data } = await axios.post(apiUrl("/api/users/google-login"), { token: access_token }); await onToken(data.token); }
-      catch (error) { onError(errorMessage(error, "Google sign-in failed. Please try again.")); }
-    },
-    onError: () => onError("Google sign-in was not completed. Please try again."),
-    onNonOAuthError: ({ type }) => { if (type === "popup_closed") return onError("The Google window was closed before you signed in."); onError(type === "popup_failed_to_open" ? "Your browser blocked the Google window. Allow pop-ups for this site and try again." : "Google sign-in could not start. Please try again."); },
-  });
   return (
     <>
-      <div className="my-5 flex items-center gap-3 text-sm text-subtle before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</div>
-      <button type="button" disabled={disabled} onClick={() => { try { login(); } catch { onError("Google sign-in is still loading. Please try again in a moment."); } }} className="btn btn-outline w-full"><FcGoogle size={20} aria-hidden />Continue with Google</button>
+      {divider && <div className="my-5 flex items-center gap-3 text-sm text-subtle before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</div>}
+      {blocked ? <p role="status" className="text-sm text-subtle">Google sign-in could not load. Check that your browser or an extension is not blocking accounts.google.com, or sign in with your email.</p> : (
+        <GoogleOAuthProvider clientId={setup.clientId} onScriptLoadError={() => setBlocked(true)}>
+          <div className="flex min-h-11 justify-center">
+            <GoogleLogin key={setup.nonce} nonce={setup.nonce} text="continue_with" size="large" width="300" use_fedcm_for_button
+              onSuccess={async ({ credential }) => {
+                try { const { data } = await axios.post<SignInResult>(apiUrl(path), { credential }); await onDone(data); }
+                catch (error) { onError(errorMessage(error, "Google sign-in failed. Please try again.")); }
+                finally { void prepare(); }
+              }}
+              onError={() => { onError("Google sign-in was not completed. If the window did not open, allow pop-ups for this site and try again."); void prepare(); }} />
+          </div>
+        </GoogleOAuthProvider>
+      )}
     </>
   );
 }

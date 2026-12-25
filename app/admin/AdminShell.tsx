@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Boxes, ClipboardList, FolderTree, History, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ScanBarcode, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ClipboardList, FolderTree, History, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ScanBarcode, Send, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
 import ThemeToggle from "../components/ThemeToggle";
-import { readStoredToken, readStoredUser, signOut } from "@/lib/auth";
+import { hasPermission, isStaff, readStoredUser, refreshUser, signOut, useUser } from "@/lib/auth";
+import toast from "react-hot-toast";
 
 const GROUPS = [
-  { title: "Sell", items: [{ name: "Dashboard", href: "/admin", icon: LayoutDashboard }, { name: "Orders", href: "/admin/orders", icon: ClipboardList }, { name: "Point of sale", href: "/admin/pos", icon: ScanBarcode }, { name: "Analytics", href: "/admin/analytics", icon: BarChart3 }] },
-  { title: "Catalogue", items: [{ name: "Products", href: "/admin/products", icon: Package }, { name: "Categories", href: "/admin/categories", icon: FolderTree }, { name: "Inventory", href: "/admin/inventory", icon: Boxes }] },
-  { title: "Customers", items: [{ name: "Customers", href: "/admin/customers", icon: Users }, { name: "Reviews", href: "/admin/reviews", icon: Star }, { name: "Messages", href: "/admin/messages", icon: MessageSquare }, { name: "Newsletter", href: "/admin/newsletter", icon: Mail }] },
-  { title: "Store", items: [{ name: "Coupons", href: "/admin/coupons", icon: TicketPercent }, { name: "Settings", href: "/admin/settings", icon: Settings }, { name: "Activity", href: "/admin/activity", icon: History }] },
+  { title: "Sell", items: [{ name: "Dashboard", href: "/admin", icon: LayoutDashboard, needs: "reports" }, { name: "Orders", href: "/admin/orders", icon: ClipboardList, needs: "orders.read" }, { name: "Point of sale", href: "/admin/pos", icon: ScanBarcode, needs: "pos" }, { name: "Analytics", href: "/admin/analytics", icon: BarChart3, needs: "reports" }] },
+  { title: "Catalogue", items: [{ name: "Products", href: "/admin/products", icon: Package, needs: "catalogue" }, { name: "Categories", href: "/admin/categories", icon: FolderTree, needs: "catalogue" }, { name: "Inventory", href: "/admin/inventory", icon: Boxes, needs: "inventory" }] },
+  { title: "Customers", items: [{ name: "Customers", href: "/admin/customers", icon: Users, needs: "customers.read" }, { name: "Reviews", href: "/admin/reviews", icon: Star, needs: "reviews" }, { name: "Messages", href: "/admin/messages", icon: MessageSquare, needs: "support" }, { name: "Newsletter", href: "/admin/newsletter", icon: Mail, needs: "marketing" }] },
+  { title: "Store", items: [{ name: "Coupons", href: "/admin/coupons", icon: TicketPercent, needs: "marketing" }, { name: "Emails", href: "/admin/emails", icon: Send, needs: "emails" }, { name: "Settings", href: "/admin/settings", icon: Settings, needs: "content" }, { name: "Activity", href: "/admin/activity", icon: History, needs: "logs" }] },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -23,30 +24,20 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [isOpen, setIsOpen] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
+  const user = useUser();
+
+  // The menu follows the stored profile; the server decides what each request may do.
   useEffect(() => {
-    const validateAdminAccess = () => {
-      const token = readStoredToken();
-      const user = readStoredUser<{ role?: string }>();
-
-      if (!token || !user) {
-        // Clearing here would fire the storage event this handler listens to, forever.
-        setAuthReady(false);
-        router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-        return;
-      }
-
-      if (String(user.role || "").toLowerCase() !== "admin") {
-        router.replace("/");
-        return;
-      }
-
+    const check = () => {
+      const current = readStoredUser();
+      if (!current) { setAuthReady(false); return router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`); }
+      if (!isStaff(current)) return router.replace("/");
+      if (current.mfaSetupRequired) return router.replace("/account/security");
       setAuthReady(true);
     };
-
-    validateAdminAccess();
-    window.addEventListener("storage", validateAdminAccess);
-
-    return () => window.removeEventListener("storage", validateAdminAccess);
+    refreshUser().catch(() => null).finally(check);
+    window.addEventListener("storage", check);
+    return () => window.removeEventListener("storage", check);
   }, [router]);
 
   useEffect(() => {
@@ -54,10 +45,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
 
-  const signOutAdmin = () => {
-    router.push("/");
-    signOut();
+  const signOutAdmin = async () => {
+    if (await signOut()) router.push("/"); else toast.error("Cannot reach the server, so you are still signed in. Try again.");
   };
+  const groups = GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => hasPermission(user, item.needs)) })).filter((group) => group.items.length);
 
   if (!authReady) return <p role="status" className="flex min-h-screen items-center justify-center text-subtle">Checking admin access…</p>;
 
@@ -70,7 +61,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <aside id="admin-navigation" className={`fixed left-0 top-0 z-40 flex h-dvh w-64 max-w-[calc(100vw-3rem)] flex-col border-r border-border bg-card pt-16 transition-transform lg:visible lg:translate-x-0 lg:pt-0 print:hidden ${isOpen ? "translate-x-0" : "invisible -translate-x-full"}`}>
         <Link href="/admin" className="hidden h-16 items-center px-6 text-lg font-semibold lg:flex">CAMX admin</Link>
         <nav aria-label="Admin" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.title}>
               <p className="px-3 pb-1 text-sm text-subtle">{group.title}</p>
               {group.items.map(({ name, href, icon: Icon }) => {

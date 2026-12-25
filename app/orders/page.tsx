@@ -10,7 +10,7 @@ import { useApi } from "@/lib/useApi";
 
 export default function OrdersPage() {
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useApi<{ orders: Order[]; totalPages: number }>(`/api/orders?paginated=true&limit=10&page=${page}`);
+  const { data, error, loading, reload } = useApi<{ orders: Order[]; totalPages: number }>(`/api/orders?paginated=true&mine=true&limit=10&page=${page}`);
   return (
     <main className="page">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">

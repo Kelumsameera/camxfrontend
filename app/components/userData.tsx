@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { CircleUserRound } from "lucide-react";
-import { signOut, useUser } from "@/lib/auth";
+import { isStaff, signOut, useUser } from "@/lib/auth";
 import { isRemoteUnknown } from "@/lib/shop";
 
 export default function UserData({ compact = false }: { compact?: boolean }) {
@@ -23,8 +24,8 @@ export default function UserData({ compact = false }: { compact?: boolean }) {
 
   if (!user) return compact ? <div className="flex gap-3"><Link href="/login" className="btn btn-primary flex-1">Sign in</Link><Link href="/register" className="btn btn-outline flex-1">Register</Link></div> : <Link href="/login" aria-label="Sign in" className="icon-btn"><CircleUserRound size={22} /></Link>;
 
-  const links = [["My account", "/account"], ["My orders", "/orders"], ...(user.role === "admin" ? [["Admin panel", "/admin"]] : [])];
-  const logout = () => { setOpen(false); signOut(); router.push("/login"); };
+  const links = [["My account", "/account"], ["My orders", "/orders"], ["Support", "/support"], ...(isStaff(user) ? [["Admin panel", "/admin"]] : [])];
+  const logout = async () => { setOpen(false); if (await signOut()) router.push("/login"); else toast.error("Cannot reach the server, so you are still signed in. Try again."); };
   const items = <>{links.map(([label, href]) => <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-muted">{label}</Link>)}<button type="button" onClick={logout} className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm text-red-700 hover:bg-muted dark:text-red-400">Sign out</button></>;
   const details = <><p className="truncate text-sm font-semibold">{user.name || user.email}</p><p className="truncate text-sm text-subtle">{user.email}</p></>;
   if (compact) return <div><div className="mb-2 px-3">{details}</div>{items}</div>;

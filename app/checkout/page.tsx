@@ -11,7 +11,7 @@ import OrderDetails from "../components/OrderDetails";
 import Totals from "../components/Totals";
 import { track, trackPurchase } from "@/lib/analytics";
 import { apiUrl, buildApiHeaders } from "@/lib/api";
-import { readStoredToken, useUser } from "@/lib/auth";
+import { isSignedIn, useUser } from "@/lib/auth";
 import { cartLines, lineKey, setCart, useCart, useHydrated } from "@/lib/bag";
 import { startCardPayment } from "@/lib/cardPayment";
 import { checkoutHeaders, clearCheckoutAttempt } from "@/lib/checkout";
@@ -54,7 +54,7 @@ export default function CheckoutPage() {
     const get = <T,>(path: string, headers = {}) => axios.get<T>(apiUrl(path), { signal: controller.signal, headers });
     get<{ enabled: boolean; account: BankAccount }>("/api/orders/bank-transfer/config").then(({ data }) => setBank(data.enabled ? data.account : null)).catch(() => {});
     get<{ payhere: boolean }>("/api/payments/methods").then(({ data }) => setCard(data.payhere)).catch(() => {});
-    if (readStoredToken()) get<Profile>("/api/users/profile", buildApiHeaders()).then(({ data }) => {
+    if (isSignedIn()) get<Profile>("/api/users/profile", buildApiHeaders()).then(({ data }) => {
       const address = data.addresses.find((item) => item.isDefault);
       setSaved(data.addresses);
       setEmail((current) => current || data.email);

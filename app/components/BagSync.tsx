@@ -2,8 +2,8 @@
 
 import axios from "axios";
 import { useEffect } from "react";
-import { apiUrl, buildApiHeaders } from "@/lib/api";
-import { readStoredToken } from "@/lib/auth";
+import { apiUrl } from "@/lib/api";
+import { isSignedIn } from "@/lib/auth";
 import { cartLines, getCart, getWishlist, setCart, setWishlist } from "@/lib/bag";
 
 const MERGED = "CAMX_BAG_MERGED";
@@ -18,15 +18,16 @@ export default function BagSync() {
     let busy = false;
 
     async function sync() {
-      const token = readStoredToken();
-      if (!token || busy) return;
-      const merge = localStorage.getItem(MERGED) !== token.slice(-24);
+      // Stays the same for one sign-in, so the guest bag is merged once per sign-in.
+      const mark = /XSRF-TOKEN=(\w{24})/.exec(document.cookie)?.[1];
+      if (!isSignedIn() || !mark || busy) return;
+      const merge = localStorage.getItem(MERGED) !== mark;
       const before = snapshot();
       if (!merge && before === saved) return;
       busy = true;
       try {
-        const { data } = await axios.put(apiUrl("/api/users/bag"), { cart: cartLines(getCart()).slice(0, 50), wishlist: wishlistIds().slice(0, 200), merge }, { headers: buildApiHeaders() });
-        if (merge) localStorage.setItem(MERGED, token.slice(-24));
+        const { data } = await axios.put(apiUrl("/api/users/bag"), { cart: cartLines(getCart()).slice(0, 50), wishlist: wishlistIds().slice(0, 200), merge });
+        if (merge) localStorage.setItem(MERGED, mark);
         // Keep changes made while the request was in flight; they are sent next.
         if (snapshot() === before) { setCart(data.cart); setWishlist(data.wishlist); saved = snapshot(); }
       } catch { /* The local bag still works; the next change retries. */ }

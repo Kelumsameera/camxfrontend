@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { Star, ThumbsUp } from "lucide-react";
 import { apiUrl, buildApiHeaders } from "@/lib/api";
-import { readStoredToken } from "@/lib/auth";
+import { isSignedIn } from "@/lib/auth";
 import { useHydrated } from "@/lib/bag";
 import { errorMessage } from "@/lib/errors";
 import type { Review } from "@/lib/shop";
@@ -15,7 +15,7 @@ import Stars from "./Stars";
 type Data = { reviews: Review[]; totalPages: number; page: number };
 
 export default function ProductReviews({ productId }: { productId: string }) {
-  const signedIn = Boolean(useHydrated() && readStoredToken());
+  const signedIn = useHydrated() && isSignedIn();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [rating, setRating] = useState(0);

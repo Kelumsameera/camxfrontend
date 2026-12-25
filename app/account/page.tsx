@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import AddressFields, { type AddressValues } from "../components/AddressFields";
-import { apiUrl, buildApiHeaders } from "@/lib/api";
-import { readStoredToken, saveAuthState, signOut } from "@/lib/auth";
+import { apiUrl } from "@/lib/api";
+import { clearUser, isStaff, readStoredUser, saveUser, signOut } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
-import { userOf, type Address, type Profile } from "@/lib/session";
+import { type Address, type Profile } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 const BLANK: AddressValues = { name: "", phone: "", address: "", city: "", district: "Colombo" };
@@ -29,7 +29,7 @@ export default function AccountPage() {
   async function send<T>(method: "post" | "put" | "delete", path: string, body: object, done: (data: T) => void) {
     if (busy) return;
     setBusy(true);
-    try { const { data } = await axios.request<T>({ method, url: apiUrl(`/api/users${path}`), data: body, headers: buildApiHeaders() }); done(data); }
+    try { const { data } = await axios.request<T>({ method, url: apiUrl(`/api/users${path}`), data: body }); done(data); }
     catch (problem) { toast.error(errorMessage(problem, "Unable to save your changes.")); }
     finally { setBusy(false); }
   }
@@ -42,7 +42,7 @@ export default function AccountPage() {
     <main className="page">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
         <h1 className="title">Hello, {profile.firstName}</h1>
-        <div className="mb-10 mt-6 flex flex-wrap gap-3"><Link href="/orders" className="btn btn-primary">My orders</Link><Link href="/wishlist" className="btn btn-outline">Wishlist</Link><button type="button" onClick={() => { signOut(); router.replace("/login"); }} className="btn btn-outline">Sign out</button></div>
+        <div className="mb-10 mt-6 flex flex-wrap gap-3"><Link href="/orders" className="btn btn-primary">My orders</Link><Link href="/account/security" className="btn btn-outline">Security</Link><Link href="/support" className="btn btn-outline">Support</Link><Link href="/wishlist" className="btn btn-outline">Wishlist</Link><button type="button" onClick={async () => { if (await signOut()) router.replace("/login"); else toast.error("Cannot reach the server, so you are still signed in. Try again."); }} className="btn btn-outline">Sign out</button></div>
 
         <Section title="Email" text={profile.isEmailVerified ? "Verified" : "Not verified yet"}>
           <p>{profile.email}</p>
@@ -52,7 +52,7 @@ export default function AccountPage() {
         </Section>
 
         <Section title="Profile">
-          <form onSubmit={(event) => { const body = fields(event); void send<Profile>("put", "/profile", body, (data) => { setData(data); saveAuthState(readStoredToken() || "", userOf(data)); toast.success("Profile saved"); }); }} className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={(event) => { const body = fields(event); void send<Profile>("put", "/profile", body, (data) => { setData(data); saveUser(data); toast.success("Profile saved"); }); }} className="grid gap-4 sm:grid-cols-2">
             <label className="field-label">First name<input name="firstName" required maxLength={80} autoComplete="given-name" defaultValue={profile.firstName} className="field mt-1.5" /></label>
             <label className="field-label">Last name<input name="lastName" required maxLength={80} autoComplete="family-name" defaultValue={profile.lastName} className="field mt-1.5" /></label>
             <label className="field-label">Phone<input name="phone" type="tel" maxLength={20} autoComplete="tel" defaultValue={profile.phone} className="field mt-1.5" /></label>
@@ -77,16 +77,8 @@ export default function AccountPage() {
           ) : <button type="button" onClick={() => setEditing({ id: null, label: "Home", isDefault: !profile.addresses.length, values: { ...BLANK, name: `${profile.firstName} ${profile.lastName}`.trim(), phone: profile.phone } })} className="btn btn-outline mt-4">Add an address</button>}
         </Section>
 
-        <Section title="Password" text="Changing it signs you out on other devices. If you use Google sign-in, set one with “Forgot password”.">
-          <form onSubmit={(event) => { const form = event.currentTarget; const body = fields(event); void send<{ token: string }>("put", "/password", body, (data) => { saveAuthState(data.token); form.reset(); toast.success("Password changed"); }); }} className="grid gap-4 sm:grid-cols-2">
-            <label className="field-label">Current password<input name="currentPassword" type="password" required autoComplete="current-password" className="field mt-1.5" /></label>
-            <label className="field-label">New password<input name="newPassword" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className="field mt-1.5" /></label>
-            <button disabled={busy} className="btn btn-primary justify-self-start">Change password</button>
-          </form>
-        </Section>
-
-        {profile.role !== "admin" && <Section title="Delete account" text="Removes your profile, addresses and saved items. Order records are kept for accounting.">
-          <form onSubmit={(event) => { const body = fields(event); void send("post", "/delete-account", body, () => { signOut(); toast.success("Your account was deleted"); router.replace("/"); }); }} className="max-w-sm"><label className="field-label">Type {profile.email} to confirm<input name="confirmEmail" type="email" required autoComplete="off" className="field mt-1.5" /></label><button disabled={busy} className="btn btn-danger mt-4">Delete my account</button></form>
+        {!isStaff(readStoredUser()) && <Section title="Delete account" text="Removes your profile, addresses and saved items. Order records are kept for accounting.">
+          <form onSubmit={(event) => { const body = fields(event); void send("post", "/delete-account", body, () => { clearUser(true); toast.success("Your account was deleted"); router.replace("/"); }); }} className="max-w-sm"><label className="field-label">Type {profile.email} to confirm<input name="confirmEmail" type="email" required autoComplete="off" className="field mt-1.5" /></label><button disabled={busy} className="btn btn-danger mt-4">Delete my account</button></form>
         </Section>}
       </div>
     </main>

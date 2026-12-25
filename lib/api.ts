@@ -1,35 +1,15 @@
 export const DEFAULT_API_BASE = "http://localhost:5000";
 
 export function normalizeApiBase(rawBase?: string): string {
-  const value = (rawBase ?? process.env.NEXT_PUBLIC_API_BASE ?? DEFAULT_API_BASE).trim();
-
-  if (!value) {
-    return DEFAULT_API_BASE;
-  }
-
+  const value = (rawBase || process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE || DEFAULT_API_BASE).trim();
   return value.replace(/\/+$/, "").replace(/\/api$/, "");
 }
 
+// Browsers call this site, which passes /api on (see proxy.ts). Server code calls the API directly.
 export function apiUrl(path: string, rawBase?: string): string {
-  const base = normalizeApiBase(rawBase ?? process.env.NEXT_PUBLIC_API_BASE);
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-
-  return `${base}${normalizedPath}`;
+  return typeof window !== "undefined" && !rawBase ? normalizedPath : `${normalizeApiBase(rawBase)}${normalizedPath}`;
 }
 
-export function buildApiHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...extraHeaders,
-  };
-
-  if (typeof window !== "undefined") {
-    const token = window.localStorage.getItem("CAMX_TOKEN");
-
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  }
-
-  return headers;
-}
+// The session travels in an HttpOnly cookie and axios adds the CSRF header, so there is nothing secret to attach here.
+export const buildApiHeaders = (extraHeaders: Record<string, string> = {}): Record<string, string> => ({ "Content-Type": "application/json", ...extraHeaders });
