@@ -13,6 +13,7 @@ import type { Order } from "@/lib/orders";
 import { formatPrice, isRemoteUnknown, nameOf, safeImage, type Product } from "@/lib/shop";
 import { splitSerials, type ReceiptSettings, type Till } from "@/lib/stock";
 import { useApi } from "@/lib/useApi";
+import { locationName, useLocations } from "../LocationSelect";
 import { Field, LoadState, Tabs } from "../ui";
 import POSReceipt from "./POSReceipt";
 import { OpenTill, TillModal, TillSummary } from "./TillPanel";
@@ -42,15 +43,25 @@ export default function PosPage() {
   const [panel, setPanel] = useState(false);
   const [ended, setEnded] = useState<Till | null>(null);
   const till = session.data?.session;
+  const locations = useLocations();
+  const branch = till?.location;
   const [received, setReceived] = useState("");
   const [paid, setPaid] = useState<PaidOrder | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
 
   const load = useCallback(async () => {
-    try { setItems((await getCollection<Product>(apiUrl("/api/products"), { headers: buildApiHeaders() })).data.filter((product) => product.isAvailable !== false && product.isPublished !== false).flatMap(itemsOf).filter((item) => item.stock > 0)); setError(""); }
+    if (!branch) return;
+    try {
+      const [products, held] = await Promise.all([getCollection<Product>(apiUrl("/api/products"), { headers: buildApiHeaders() }), axios.get<{ complete: boolean; levels: [string, string, number][] }>(apiUrl("/api/pos/stock"))]);
+      // A till sells what its own branch has. For the main store only the products that are also elsewhere are listed.
+      const levels = new Map(held.data.levels.map(([productId, sku, quantity]) => [`${productId}|${sku}`, quantity]));
+      const here = (item: Item) => levels.get(`${item.productId}|${item.variantSku || ""}`) ?? (held.data.complete ? 0 : item.stock);
+      setItems(products.data.filter((product) => product.isAvailable !== false && product.isPublished !== false).flatMap(itemsOf).map((item) => ({ ...item, stock: here(item) })).filter((item) => item.stock > 0));
+      setError("");
+    }
     catch (failure) { setError(errorMessage(failure, "Unable to load products.")); }
-  }, []);
+  }, [branch]);
   useEffect(() => { queueMicrotask(load); }, [load]);
 
   const categories = useMemo(() => [...new Set((items || []).map((item) => item.category))].sort(), [items]);
@@ -96,14 +107,14 @@ export default function PosPage() {
   if (paid) return (
     <div className="mx-auto max-w-md space-y-6 p-6 print:p-0">
       <div role="status" className="text-center print:hidden"><h1 className="text-2xl font-semibold">Sale complete</h1><p className="mt-1 text-subtle">{paid.orderId}</p>{paid.paymentMethod === "CASH" && Number(received) >= paid.total && <p className="mt-3 text-xl">Change to give: <strong>{formatPrice(Number(received) - paid.total)}</strong></p>}<div className="mt-5 flex justify-center gap-3"><button type="button" onClick={() => window.print()} className="btn btn-outline"><Printer size={16} aria-hidden />Print receipt</button><button type="button" autoFocus onClick={newSale} className="btn btn-primary">New sale</button></div></div>
-      {receipt.data && <><style>{`@page { size: ${receipt.data.width}mm auto; margin: 4mm; }`}</style><POSReceipt order={paid} settings={receipt.data} received={paid.paymentMethod === "CASH" ? Number(received) : 0} /></>}
+      {receipt.data && <><style>{`@page { size: ${receipt.data.width}mm auto; margin: 4mm; }`}</style><POSReceipt order={paid} settings={receipt.data} branch={branch && branch !== "main" ? locations.find((entry) => entry.code === branch) : undefined} received={paid.paymentMethod === "CASH" ? Number(received) : 0} /></>}
     </div>
   );
 
   return (
     <div className="grid lg:h-dvh lg:grid-cols-[1fr_24rem]">
       <div className="min-w-0 space-y-4 p-4 sm:p-6 lg:overflow-y-auto">
-        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Point of sale</h1><button type="button" onClick={() => setPanel(true)} className="btn btn-outline">Till</button></div>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Point of sale{locations.length > 1 && <span className="block text-sm font-normal text-subtle">{locationName(locations, branch)}</span>}</h1><button type="button" onClick={() => setPanel(true)} className="btn btn-outline">Till</button></div>
         {panel && till && <TillModal till={till} onChange={(next) => session.setData({ session: next })} onClose={() => setPanel(false)} onEnded={(next) => { setPanel(false); setEnded(next); }} />}
         <form onSubmit={scan} className="flex flex-wrap gap-3"><input autoFocus type="search" aria-label="Search or scan" placeholder="Search, or scan a barcode" value={search} onChange={(event) => setSearch(event.target.value)} className="field min-w-0 flex-1 basis-60" /><select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className="field w-auto max-w-full"><option value="">All categories</option>{categories.map((name) => <option key={name}>{name}</option>)}</select></form>
         <LoadState loading={!items} error={error} retry={load} />

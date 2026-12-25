@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { apiUrl } from "./api";
 import { userOf, type Profile } from "./session";
 
-export type AuthUser = { name?: string; email?: string; role?: string; image?: string; phone?: string; permissions?: string[]; mfaSetupRequired?: boolean };
+export type AuthUser = { name?: string; email?: string; role?: string; image?: string; phone?: string; permissions?: string[]; location?: string; mfaSetupRequired?: boolean };
 
 // Only what the header and menus show. It grants nothing: the server checks the HttpOnly session cookie on every request.
 const USER_KEY = "CAMX_USER";

@@ -7,13 +7,15 @@ import { dateTime, send } from "@/lib/admin";
 import { formatDay, formatPrice } from "@/lib/shop";
 import { PURCHASE_STATUS, splitSerials, type Purchase, type Supplier } from "@/lib/stock";
 import { useApi } from "@/lib/useApi";
+import LocationSelect, { useLocations } from "../../LocationSelect";
 import { AdminPage, Badge, DataTable, Field, LoadState } from "../../ui";
 import PurchaseForm from "../PurchaseForm";
 
 function Receive({ order, onDone }: { order: Purchase; onDone: () => void }) {
   const left = order.items.filter((item) => item.received < item.quantity);
   const [lines, setLines] = useState(() => left.map((item) => ({ quantity: String(item.quantity - item.received), unitCost: String(item.unitCost), serials: "" })));
-  const [form, setForm] = useState({ supplierInvoice: "", note: "" });
+  const [form, setForm] = useState({ supplierInvoice: "", note: "", location: "main" });
+  const locations = useLocations();
   const [busy, setBusy] = useState(false);
   const key = useRef(""); // Kept until it succeeds, so a retry after a lost answer cannot add the goods twice.
   const edit = (index: number, change: Partial<(typeof lines)[number]>) => setLines(lines.map((line, at) => (at === index ? { ...line, ...change } : line)));
@@ -29,7 +31,7 @@ function Receive({ order, onDone }: { order: Purchase; onDone: () => void }) {
     <form onSubmit={save} className="panel space-y-5 p-5 print:hidden"><h2 className="text-lg font-semibold">Receive goods</h2>
       <ul className="space-y-3">{left.map((item, index) => { const tracked = order.tracked?.includes(item.productId); return <li key={`${item.productId}|${item.variantSku}`} className="grid gap-3 rounded-xl bg-muted p-3 sm:grid-cols-[1fr_8rem_10rem]"><p className="self-center">{item.name}<span className="block text-sm text-subtle">{item.quantity - item.received} still to come</span></p><Field label="Arrived"><input type="number" min="0" max={item.quantity - item.received} step="1" value={lines[index].quantity} onChange={(event) => edit(index, { quantity: event.target.value })} className="field" /></Field><Field label="Unit cost (LKR)"><input type="number" min="0" step="0.01" required value={lines[index].unitCost} onChange={(event) => edit(index, { unitCost: event.target.value })} className="field" /></Field>
         {tracked && <Field label={`Serial numbers (${splitSerials(lines[index].serials).length} of ${Number(lines[index].quantity) || 0})`} hint="One per line. You can scan them." className="sm:col-span-3"><textarea value={lines[index].serials} onChange={(event) => edit(index, { serials: event.target.value })} className="field" /></Field>}</li>; })}</ul>
-      <div className="grid gap-4 sm:grid-cols-2"><Field label="Supplier's invoice number"><input maxLength={100} value={form.supplierInvoice} onChange={(event) => setForm({ ...form, supplierInvoice: event.target.value })} className="field" /></Field><Field label="Note"><input maxLength={1000} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} className="field" /></Field></div>
+      <div className="grid gap-4 sm:grid-cols-2"><LocationSelect label="Put into the stock of" value={form.location} onChange={(location) => setForm({ ...form, location })} locations={locations} /><Field label="Supplier's invoice number"><input maxLength={100} value={form.supplierInvoice} onChange={(event) => setForm({ ...form, supplierInvoice: event.target.value })} className="field" /></Field><Field label="Note"><input maxLength={1000} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} className="field" /></Field></div>
       <button disabled={busy} className="btn btn-primary">Add to stock</button>
     </form>
   );

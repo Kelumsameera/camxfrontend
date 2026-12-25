@@ -89,8 +89,8 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
       ...(form.costPrice !== "" && { costPrice: Number(form.costPrice) }),
       ...(!rows.length && { price: Number(form.price), labelPrice: Number(form.labelPrice || form.price) }),
       // Unchanged stock is left out so an open form cannot undo sales made in the meantime.
-      ...(!rows.length && (!product || variantsChanged || form.stock !== text(product.stock)) && { stock: Number(form.stock) }),
-      ...((!product || variantsChanged) && { variants: rows.map((row) => ({ ...row, sku: row.sku.trim(), price: Number(row.price), labelPrice: Number(row.labelPrice) || 0, stock: Number(row.stock) || 0 })) }),
+      ...(!rows.length && (!product || variantsChanged || form.stock !== text(product.stock)) && { stock: Number(form.stock), ...(product && !product.variants?.length && { stockBefore: product.stock }) }),
+      ...((!product || variantsChanged) && { variants: rows.map((row) => ({ ...row, sku: row.sku.trim(), price: Number(row.price), labelPrice: Number(row.labelPrice) || 0, stock: Number(row.stock) || 0, stockBefore: product?.variants?.find((item) => item.sku === row.sku.trim())?.stock })) }),
       ...(!product && rows.length > 0 && { price: Math.min(...rows.map((row) => Number(row.price))) }),
       ...((product?.shippingOptions || form.priceMatch || form.protectionPlan || form.freeDelivery || form.pickupAvailable) && { shippingOptions: { priceMatch: form.priceMatch, protectionPlan: form.protectionPlan, protectionFeePercentage: Number(form.fee) / 100, freeDelivery: form.freeDelivery, deliveryDaysMin: Number(form.daysMin), deliveryDaysMax: Number(form.daysMax), pickupAvailable: form.pickupAvailable, pickupTime: form.pickupTime } }),
     };
