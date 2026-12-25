@@ -1,235 +1,41 @@
 "use client";
 
-import axios from "axios";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { dateTime, download, send, toCsv } from "@/lib/admin";
+import { apiUrl, buildApiHeaders } from "@/lib/api";
+import { useUser } from "@/lib/auth";
 import { getCollection } from "@/lib/collections";
-import { useEffect, useState } from "react";
-import Image from "next/image";
-import { Search, ShieldCheck, ShieldX } from "lucide-react";
-import toast from "react-hot-toast";
+import { errorMessage } from "@/lib/errors";
+import { AdminPage, Badge, DataTable, LoadState, Pager } from "../ui";
 
-import { normalizeApiBase } from "@/lib/api";
+type User = { _id: string; email: string; firstName?: string; lastName?: string; phone?: string; role?: string; isBlocked?: boolean; isEmailVerified?: boolean; createdAt?: string };
+const SIZE = 25;
 
-const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
-
-// ======================================
-// TYPES
-// ======================================
-
-type User = {
-  _id: string;
-  image?: string;
-  email: string;
-  firstName?: string;
-  lastName?: string;
-  role?: string;
-  isBlocked?: boolean;
-  isEmailVerified?: boolean;
-};
-
-// ======================================
-// IMAGE URL HELPER
-// ======================================
-
-const safeImage = (image?: string) => {
-  if (image && (image.startsWith("http") || image.startsWith("/"))) {
-    return image;
-  }
-  return "/default-avatar.png";
-};
-
-// ======================================
-// COMPONENT
-// ======================================
-
-export default function AdminUsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [loaded, setLoaded] = useState(false);
+export default function CustomersPage() {
+  const me = useUser();
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-
-  // ======================================
-  // FETCH USERS
-  // ======================================
-
-  const fetchUsers = async (signal?: AbortSignal) => {
-    try {
-      const token = localStorage.getItem("CAMX_TOKEN");
-
-      const response = await getCollection<User>(`${API}/api/users/all`, {
-        signal,
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      setUsers(response.data || []);
-      setLoaded(true);
-    } catch (error) {
-      if (axios.isCancel(error)) {
-        return;
-      }
-      console.error(error);
-    }
-  };
-
-  // ======================================
-  // TOGGLE BLOCK
-  // ======================================
-
-  const toggleBlock = async (email: string, currentStatus: boolean) => {
-    try {
-      const token = localStorage.getItem("CAMX_TOKEN");
-
-      await axios.put(
-        `${API}/api/users/status/${email}`,
-        {
-          isBlocked: !currentStatus,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      toast.success(currentStatus ? "User unblocked" : "User blocked");
-
-      setUsers((prev) => prev.map((user) => (user.email === email ? { ...user, isBlocked: !currentStatus } : user)));
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to update user");
-    }
-  };
-
-  // ======================================
-  // EFFECT
-  // ======================================
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    queueMicrotask(() => {
-      fetchUsers(controller.signal);
-    });
-
-    return () => {
-      controller.abort();
-    };
+  const [page, setPage] = useState(1);
+  const load = useCallback(async () => {
+    try { setUsers((await getCollection<User>(apiUrl("/api/users/all"), { headers: buildApiHeaders() })).data); setError(""); }
+    catch (failure) { setError(errorMessage(failure, "Unable to load customers.")); }
   }, []);
+  useEffect(() => { queueMicrotask(load); }, [load]);
+  const found = useMemo(() => { const q = search.trim().toLowerCase(); return (users || []).filter((user) => `${user.firstName || ""} ${user.lastName || ""} ${user.email} ${user.phone || ""}`.toLowerCase().includes(q)); }, [users, search]);
 
-  // ======================================
-  // FILTER USERS
-  // ======================================
-
-  const filteredUsers = users.filter((user) => {
-    const fullName = `${user.firstName || ""} ${user.lastName || ""}`;
-
-    return fullName.toLowerCase().includes(search.toLowerCase()) || user.email.toLowerCase().includes(search.toLowerCase());
-  });
-
-  // ======================================
-  // LOADING
-  // ======================================
-
-  if (!loaded) {
-    return <main className="min-h-screen flex items-center justify-center">Loading...</main>;
+  async function toggle(user: User) {
+    if (!user.isBlocked && !window.confirm(`Block ${user.email}? They will not be able to sign in.`)) return;
+    if (await send("put", `/api/users/status/${encodeURIComponent(user.email)}`, { isBlocked: !user.isBlocked }, user.isBlocked ? "Customer unblocked." : "Customer blocked.")) setUsers((list) => list && list.map((item) => (item._id === user._id ? { ...item, isBlocked: !user.isBlocked } : item)));
   }
-
-  // ======================================
-  // UI
-  // ======================================
 
   return (
-    <main
-      className="w-full flex justify-center p-6 lg:p-10
-      bg-linear-to-b from-neutral-100 to-white
-      dark:from-background dark:to-background
-      text-neutral-900 dark:text-white"
-    >
-      <div className="w-full max-w-7xl">
-        {/* HEADER */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 mb-8">
-          <div>
-            <h1 className="text-4xl font-black">Customers</h1>
-            <p className="text-neutral-500 mt-1">Manage registered users</p>
-          </div>
-
-          {/* SEARCH */}
-          <div className="relative w-full lg:w-80">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input type="text" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-12 w-full pl-11 pr-4 rounded-2xl border border-border bg-white dark:bg-card outline-none" />
-          </div>
-        </div>
-
-        {/* TABLE */}
-        <div className="overflow-x-auto rounded-3xl shadow-xl bg-white dark:bg-card border border-border">
-          <table className="w-full min-w-200 table-auto border-separate border-spacing-0">
-            <thead>
-              <tr className="bg-secondary text-white">
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Image</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Email</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">First Name</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Last Name</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Role</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Status</th>
-                <th className="px-4 py-4 text-left text-xs uppercase tracking-wider">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredUsers.map((item, index) => (
-                <tr key={index} className="border-b border-border hover:bg-neutral-50 dark:hover:bg-white/5 transition">
-                  {/* IMAGE */}
-                  <td className="px-4 py-4">
-                    <div className="relative w-11 h-11 rounded-xl overflow-hidden border border-border bg-neutral-100">
-                      <Image src={safeImage(item.image)} alt="User" fill unoptimized referrerPolicy="no-referrer" className="object-cover" />
-                    </div>
-                  </td>
-
-                  {/* EMAIL */}
-                  <td className="px-4 py-4 text-sm font-medium">
-                    <div className="flex items-center gap-2">
-                      <span>{item.email}</span>
-                      {item.isEmailVerified && <ShieldCheck size={16} className="text-blue-500" />}
-                    </div>
-                  </td>
-
-                  {/* FIRST NAME */}
-                  <td className="px-4 py-4 text-sm">{item.firstName}</td>
-
-                  {/* LAST NAME */}
-                  <td className="px-4 py-4 text-sm font-semibold">{item.lastName}</td>
-
-                  {/* ROLE */}
-                  <td className="px-4 py-4 text-sm">
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${item.role === "admin" ? "bg-red-500/10 text-red-600" : "bg-blue-500/10 text-blue-600"}`}>{item.role}</span>
-                  </td>
-
-                  {/* STATUS */}
-                  <td className="px-4 py-4 text-sm font-semibold">
-                    <span className={item.isBlocked ? "text-red-600" : "text-green-600"}>{item.isBlocked ? "Blocked" : "Active"}</span>
-                  </td>
-
-                  {/* ACTION */}
-                  <td className="px-4 py-4">
-                    <button onClick={() => toggleBlock(item.email, item.isBlocked || false)} className={`px-4 py-2 rounded-xl text-sm font-bold transition ${item.isBlocked ? "bg-green-500 text-white hover:bg-green-600" : "bg-red-500 text-white hover:bg-red-600"}`}>
-                      {item.isBlocked ? (
-                        <span className="flex items-center gap-2">
-                          <ShieldCheck size={16} />
-                          Unblock
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-2">
-                          <ShieldX size={16} />
-                          Block
-                        </span>
-                      )}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </main>
+    <AdminPage title="Customers" actions={<button type="button" disabled={!users?.length} onClick={() => download("camx-customers.csv", toCsv([["First name", "Last name", "Email", "Phone", "Role", "Joined"], ...found.map((user) => [user.firstName, user.lastName, user.email, user.phone, user.role, user.createdAt])]))} className="btn btn-outline">Export CSV</button>}>
+      <input type="search" aria-label="Search customers" placeholder="Name, email or phone" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="field max-w-md" />
+      <LoadState loading={!users} error={error} retry={load} />
+      {users && <><DataTable label="Customers" head={["Name", "Email", "Role", "Joined", "Status", "Action"]} empty={!found.length && "No customers match."}>
+        {found.slice((page - 1) * SIZE, page * SIZE).map((user) => <tr key={user._id}><td>{[user.firstName, user.lastName].filter(Boolean).join(" ") || "No name"}</td><td>{user.email}{user.isEmailVerified === false && <span className="block text-subtle">Email not verified</span>}</td><td className="capitalize">{user.role}</td><td className="whitespace-nowrap">{dateTime(user.createdAt)}</td><td><Badge tone={user.isBlocked ? "bad" : "good"}>{user.isBlocked ? "Blocked" : "Active"}</Badge></td><td>{user.email !== me?.email && <button type="button" onClick={() => toggle(user)} className="link min-h-10">{user.isBlocked ? "Unblock" : "Block"}</button>}</td></tr>)}
+      </DataTable><Pager page={page} totalPages={Math.ceil(found.length / SIZE)} onPage={setPage} /></>}
+    </AdminPage>
   );
 }
