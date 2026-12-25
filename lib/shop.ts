@@ -1,0 +1,59 @@
+export type Named = string | { _id?: string; name?: string; slug?: string } | null | undefined;
+
+export type Variant = { sku: string; name: string; price: number; labelPrice?: number; stock: number; image?: string };
+
+export type Product = {
+  _id: string;
+  productId: string;
+  name: string;
+  description?: string;
+  price: number;
+  labelPrice?: number;
+  images: string[];
+  category?: Named;
+  brand?: string;
+  sku?: string;
+  barcode?: string;
+  stock: number;
+  isAvailable?: boolean;
+  isPublished?: boolean;
+  isFeatured?: boolean;
+  rating?: number;
+  reviews?: number;
+  tags?: string[];
+  variants?: Variant[];
+  specifications?: { featureData?: string };
+  seoTitle?: string;
+  seoDescription?: string;
+  updatedAt?: string;
+  shippingOptions?: { priceMatch?: boolean; protectionPlan?: boolean; protectionFeePercentage?: number; freeDelivery?: boolean; deliveryDaysMin?: number; deliveryDaysMax?: number; pickupAvailable?: boolean; pickupTime?: string };
+};
+
+export type CategoryNode = { _id: string; name: string; slug: string; description?: string; image?: string; isActive?: boolean; productCount: number; children: CategoryNode[] };
+
+export type Settings = {
+  announcement: string; promoTitle: string; promoText: string; promoLink: string;
+  contactPhone: string; contactEmail: string; contactAddress: string;
+  facebook: string; instagram: string; youtube: string; linkedin: string;
+  shipping: { flatRate: number; freeThreshold: number | null; districtRates: Record<string, number> } | null;
+};
+
+export type HomeReview = { _id: string; name: string; rating: number; title: string; comment: string; verified: boolean; productId?: { name: string; productId: string } };
+export type Review = { _id: string; name: string; rating: number; title: string; comment: string; createdAt: string; verified: boolean; helpful: number; adminReply?: string };
+
+export const DISTRICTS = ["Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Colombo", "Galle", "Gampaha", "Hambantota", "Jaffna", "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala", "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Nuwara Eliya", "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"];
+
+export const formatPrice = (value?: number) => `LKR ${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+export const nameOf = (value: Named) => (typeof value === "string" ? value : value?.name || "");
+export const slugOf = (value: Named) => (value && typeof value === "object" ? value.slug || "" : "");
+export const productHref = (product: { productId?: string; _id: string }) => `/products/${encodeURIComponent(product.productId || product._id)}`;
+export const discountOf = (price: number, labelPrice?: number) => (labelPrice && labelPrice > price ? Math.round((1 - price / labelPrice) * 100) : 0);
+export const productCount = (node: CategoryNode): number => node.children.reduce((sum, child) => sum + productCount(child), node.productCount);
+
+export function safeImage(src?: string): string {
+  if (!src || src.includes("example.com") || !/^(https:\/\/|\/(?!\/))/.test(src)) return "/placeholder.jpg";
+  // Ask Cloudinary for a web-sized copy instead of downloading the full original.
+  return src.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?=v\d+\/)/, "$1c_limit,w_1200,q_auto/");
+}
+// Product photos may come from hosts next/image is not configured for.
+export const isRemoteUnknown = (src: string) => src.startsWith("http") && !src.startsWith("https://res.cloudinary.com/");

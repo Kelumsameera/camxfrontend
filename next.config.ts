@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+// React only needs eval, and the local API only needs plain http, during development.
+const dev = process.env.NODE_ENV !== "production";
+
+// The configured API is always reachable, even over http when testing a production build locally.
+const apiOrigin = URL.canParse(process.env.NEXT_PUBLIC_API_BASE ?? "") ? ` ${new URL(process.env.NEXT_PUBLIC_API_BASE!).origin}` : "";
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -15,22 +21,23 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value:
               "default-src 'self'; " +
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://accounts.google.com/gsi/client; " +
+              `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://www.google-analytics.com https://accounts.google.com/gsi/client; ` +
+              "worker-src 'self' blob:; " +
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; " +
               "font-src 'self' data: https://fonts.gstatic.com; " +
               "img-src 'self' data: https: blob:; " +
-              "connect-src 'self' https: http:; " +
+              `connect-src 'self' https:${apiOrigin}${dev ? " http: ws:" : ""}; ` +
               "frame-src 'self' https://www.google.com https://accounts.google.com/gsi/; " +
               "object-src 'none'; " +
               "base-uri 'self'; " +
-              "form-action 'self';",
+              "form-action 'self' https://sandbox.payhere.lk https://www.payhere.lk;",
           },
         ],
       },
     ];
   },
   images: {
-    qualities: [74, 75, 80, 100],
+    qualities: [75, 80],
 
     remotePatterns: [
       {

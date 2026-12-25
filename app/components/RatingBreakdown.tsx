@@ -2,7 +2,7 @@
 
 import { FaStar } from "react-icons/fa";
 
-import { Review } from "./ProductReviews";
+import type { Review } from "@/lib/shop";
 
 type Props = {
   reviews: Review[];

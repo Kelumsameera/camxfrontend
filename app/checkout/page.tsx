@@ -1,479 +1,152 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import Image from "next/image";
 import axios from "axios";
-import { Truck, CheckCircle2, ArrowLeft, CreditCard, Landmark } from "lucide-react";
-
-import { normalizeApiBase } from "@/lib/api";
-import { assertSupportedPaymentMethod, type PaymentMethod } from "@/lib/payments";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CircleCheck } from "lucide-react";
+import AddressFields, { type AddressValues } from "../components/AddressFields";
+import CouponField from "../components/CouponField";
+import EmptyState from "../components/EmptyState";
+import OrderDetails from "../components/OrderDetails";
+import Totals from "../components/Totals";
+import { track, trackPurchase } from "@/lib/analytics";
+import { apiUrl, buildApiHeaders } from "@/lib/api";
+import { readStoredToken, useUser } from "@/lib/auth";
+import { cartLines, lineKey, setCart, useCart, useHydrated } from "@/lib/bag";
+import { startCardPayment } from "@/lib/cardPayment";
 import { checkoutHeaders, clearCheckoutAttempt } from "@/lib/checkout";
-
-const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
+import { errorMessage } from "@/lib/errors";
+import type { Order } from "@/lib/orders";
+import { availableMethods, type PaymentMethod } from "@/lib/payments";
+import { useQuote } from "@/lib/quote";
+import type { Address, Profile } from "@/lib/session";
+import { formatPrice } from "@/lib/shop";
+import { useStoredText } from "@/lib/storedText";
 
 type BankAccount = { bankName: string; accountName: string; accountNumber: string; branch: string };
 
-type CartItem = {
-  _id: string;
-  productId?: string;
-  name: string;
-  price: number;
-  image: string;
-  quantity: number;
-};
-
-// ======================================
-// COMPONENT
-// ======================================
+const pick = ({ name, phone, address, city, district }: Address): AddressValues => ({ name, phone, address, city, district });
+const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); // Sri Lanka time
 
 export default function CheckoutPage() {
-  const router = useRouter();
-
-  // ======================================
-  // STATES
-  // ======================================
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [orderProcessing, setOrderProcessing] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-
-  // FORM
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const cart = useCart();
+  const hydrated = useHydrated();
+  const user = useUser();
+  const [values, setValues] = useState<AddressValues>({ name: "", phone: "", address: "", city: "", district: "Colombo" });
   const [email, setEmail] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("Colombo");
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
-  const [bankTransferReference, setBankTransferReference] = useState("");
-  const [bankTransferDate, setBankTransferDate] = useState("");
-  const [bankTransferAmount, setBankTransferAmount] = useState("");
-  const [bankTransferProofName, setBankTransferProofName] = useState("");
-  const [bankAccount, setBankAccount] = useState<BankAccount | null>(null);
+  const [saved, setSaved] = useState<Address[]>([]);
+  const [saveAddress, setSaveAddress] = useState(false);
+  const [coupon, setCoupon] = useStoredText("CAMX_COUPON");
+  const [bank, setBank] = useState<BankAccount | null>(null);
+  const [card, setCard] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>("COD");
+  const [transfer, setTransfer] = useState({ reference: "", date: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [placed, setPlaced] = useState<Order | null>(null);
   const submitting = useRef(false);
+  const started = useRef(false);
+  const { quote, error: quoteError, ready, refresh } = useQuote(cart, values.district, coupon);
 
   useEffect(() => {
     const controller = new AbortController();
-    axios.get(`${API}/api/orders/bank-transfer/config`, { signal: controller.signal })
-      .then(({ data }) => setBankAccount(data.enabled ? data.account : null))
-      .catch(() => {});
+    const get = <T,>(path: string, headers = {}) => axios.get<T>(apiUrl(path), { signal: controller.signal, headers });
+    get<{ enabled: boolean; account: BankAccount }>("/api/orders/bank-transfer/config").then(({ data }) => setBank(data.enabled ? data.account : null)).catch(() => {});
+    get<{ payhere: boolean }>("/api/payments/methods").then(({ data }) => setCard(data.payhere)).catch(() => {});
+    if (readStoredToken()) get<Profile>("/api/users/profile", buildApiHeaders()).then(({ data }) => {
+      const address = data.addresses.find((item) => item.isDefault);
+      setSaved(data.addresses);
+      setEmail((current) => current || data.email);
+      // Never overwrite what the shopper has already typed.
+      setValues((current) => (current.name || current.phone || current.address ? current : address ? pick(address) : { ...current, name: `${data.firstName} ${data.lastName}`.trim(), phone: data.phone }));
+    }).catch(() => {});
     return () => controller.abort();
   }, []);
+  useEffect(() => { if (cart.length && !started.current) { started.current = true; track("begin_checkout", cart); } }, [cart]);
 
-  // ======================================
-  // DISTRICTS
-  // ======================================
-  const districts = ["Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle", "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa", "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa", "Badulla", "Monaragala", "Ratnapura", "Kegalle"];
-
-  // ======================================
-  // LOAD DATA
-  // ======================================
-  useEffect(() => {
-    queueMicrotask(() => {
-      try {
-        const storedCart = localStorage.getItem("CAMX_CART");
-        if (storedCart && storedCart !== "undefined") {
-          const parsedCart = JSON.parse(storedCart);
-          setCartItems(parsedCart);
-        }
-
-        const storedUser = localStorage.getItem("CAMX_USER");
-        if (storedUser && storedUser !== "undefined") {
-          const user = JSON.parse(storedUser);
-          setName(user?.name || "");
-          setEmail(user?.email || "");
-          setPhone(user?.phone || "");
-        }
-      } catch (error) {
-        console.error("Checkout initialization error:", error);
-      } finally {
-        setLoading(false);
-      }
-    });
-  }, []);
-
-  // ======================================
-  // TOTALS
-  // ======================================
-  const [quote, setQuote] = useState<{ subtotal: number; shipping: number; total: number; items: { productId: string; unitPrice: number }[] } | null>(null);
-  const [quoteError, setQuoteError] = useState("");
-  const quoteKey = JSON.stringify({ items: cartItems.map(item => ({ productId: item.productId || item._id, quantity: item.quantity })), district });
-  const [quoteRefresh, setQuoteRefresh] = useState(0);
-  const [quotedKey, setQuotedKey] = useState("");
-  useEffect(() => {
-    if (!cartItems.length) return;
-    const controller = new AbortController();
-    axios.post(`${API}/api/orders/quote`, JSON.parse(quoteKey), { signal: controller.signal })
-      .then(({ data }) => { setQuote(data); setQuotedKey(quoteKey); setQuoteError(""); })
-      .catch(error => { if (!axios.isCancel(error)) { setQuote(null); setQuotedKey(quoteKey); setQuoteError(error.response?.data?.message || "Unable to verify current prices and delivery charges."); } });
-    return () => controller.abort();
-  }, [quoteKey, cartItems.length, quoteRefresh]);
-  const quoteReady = Boolean(quote) && quotedKey === quoteKey;
-  const subtotal = quote?.subtotal || 0;
-  const shipping = quote?.shipping || 0;
-  const total = quote?.total || 0;
-  const itemPrice = (item: CartItem) => quote?.items.find(line => line.productId === (item.productId || item._id))?.unitPrice ?? item.price;
-
-  const safePaymentMethod = assertSupportedPaymentMethod(paymentMethod);
-
-  const paymentOptions = [
-    { value: "COD" as const, label: "Cash on Delivery", desc: "Pay when your order arrives", icon: <Truck size={18} /> },
-    { value: "BANK_TRANSFER" as const, label: "Bank Transfer", desc: "Manual bank transfer pending verification", icon: <Landmark size={18} /> },
-  ];
-
-  // ======================================
-  // PLACE ORDER
-  // ======================================
-  const handlePlaceOrder = async () => {
-    if (cartItems.length === 0 || submitting.current || !quoteReady) return;
+  async function placeOrder(event: FormEvent) {
+    event.preventDefault();
+    if (submitting.current || !quote || !ready) return;
     submitting.current = true;
-    let completed = false;
-
-    setOrderProcessing(true);
-    setErrorMessage("");
-
+    setBusy(true); setError("");
     try {
-      if (paymentMethod === "BANK_TRANSFER") {
-        if (!bankAccount) throw new Error("Bank transfer is currently unavailable. Please choose Cash on Delivery.");
-        if (!bankTransferReference.trim() || !bankTransferDate || !bankTransferAmount.trim()) {
-          throw new Error("Please provide the bank transfer reference number, transfer date, and transfer amount.");
-        }
-
-        const transferAmount = Number(bankTransferAmount);
-        if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
-          throw new Error("Transfer amount must be a valid positive number.");
-        }
-      }
-
-      const orderPayload = {
-        name,
-        email,
-        phone,
-        address,
-        city,
-        district,
-        notes,
-        paymentMethod: safePaymentMethod,
-        paymentStatus: paymentMethod === "BANK_TRANSFER" ? "pending_verification" : "pending",
-        subtotal,
-        shipping,
-        expectedTotal: total,
-        paymentDetails:
-          paymentMethod === "BANK_TRANSFER"
-            ? {
-                transferReference: bankTransferReference,
-                transferDate: bankTransferDate,
-                transferredAmount: Number(bankTransferAmount),
-                proofName: bankTransferProofName || null,
-                proofSubmitted: Boolean(bankTransferProofName),
-              }
-            : null,
-        items: cartItems.map((item) => ({
-          productId: item.productId || item._id,
-          name: item.name,
-          quantity: item.quantity,
-          unitPrice: item.price,
-          image: item.image,
-        })),
+      const payload = {
+        ...values, email, notes, items: cartLines(cart), paymentMethod: method, expectedTotal: quote.total, ...(quote.couponCode ? { couponCode: quote.couponCode } : {}),
+        ...(method === "BANK_TRANSFER" ? { paymentDetails: { transferReference: transfer.reference, transferDate: transfer.date, transferredAmount: quote.total } } : {}),
       };
-
-      const headers = await checkoutHeaders("customer", orderPayload);
-
-      await axios.post(`${API}/api/orders/checkout`, orderPayload, { headers });
+      const { data } = await axios.post<{ order: Order }>(apiUrl("/api/orders/checkout"), payload, { headers: await checkoutHeaders("customer", payload) });
       clearCheckoutAttempt("customer");
-
-      localStorage.removeItem("CAMX_CART");
-      window.dispatchEvent(new Event("storage"));
-      setOrderSuccess(true);
-      completed = true;
-      setOrderProcessing(false);
-    } catch (error) {
-      console.error("Order submission error:", error);
-      if (axios.isAxiosError(error)) {
-        setErrorMessage(error.response?.data?.message || "Failed to place order.");
-      } else {
-        setErrorMessage(error instanceof Error ? error.message : "Unexpected error occurred.");
-      }
-      setOrderProcessing(false);
-    } finally { if (!completed) submitting.current = false; }
-  };
-
-  // ======================================
-  // LOADING
-  // ======================================
-  if (loading) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-12 h-12 rounded-full border-4 border-secondary border-t-transparent animate-spin" />
-      </main>
-    );
+      trackPurchase(data.order);
+      if (saveAddress && user) await axios.post(apiUrl("/api/users/addresses"), values, { headers: buildApiHeaders() }).catch(() => {});
+      setPlaced(data.order);
+      setCart([]);
+      setCoupon("");
+      window.scrollTo(0, 0);
+      if (method === "CARD") await startCardPayment(data.order.orderId, email);
+    } catch (problem) {
+      setError(errorMessage(problem, "Your order could not be placed. Please try again."));
+      if (axios.isAxiosError(problem) && [400, 409].includes(problem.response?.status || 0)) refresh();
+    } finally { submitting.current = false; setBusy(false); }
   }
 
-  // ======================================
-  // SUCCESS
-  // ======================================
-  if (orderSuccess) {
-    return (
-      <main className="min-h-screen bg-background flex items-center justify-center px-6">
-        <div className="max-w-md w-full bg-white dark:bg-card border border-border rounded-3xl p-10 text-center shadow-xl">
-          <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 size={42} className="text-green-500" />
-          </div>
-          <h1 className="text-3xl font-black text-neutral-900 dark:text-white">Order Successful</h1>
-          <p className="mt-4 text-neutral-500 dark:text-gray-400">{paymentMethod === "BANK_TRANSFER" ? "Your order has been placed. Bank transfer payment is pending verification by our team." : "Your order has been placed successfully and will be paid for on delivery."}</p>
+  if (placed) return (
+    <main className="page">
+      <div className="mx-auto max-w-3xl px-4 sm:px-6">
+        <CircleCheck aria-hidden size={44} className="text-emerald-600" />
+        <h1 className="title mt-4">{placed.paymentMethod === "CARD" ? "Order placed, payment next" : "Thank you, your order is placed"}</h1>
+        <p className="mt-3 text-lg text-subtle">Your order number is <strong className="select-all break-all text-foreground">{placed.orderId}</strong>. {placed.paymentMethod === "COD" ? "Please keep the total ready in cash for the courier." : placed.paymentMethod === "CARD" ? "We are taking you to PayHere to pay." : "We will confirm it once we see your transfer."}</p>
+        {error && <p role="alert" className="mt-4 text-red-700 dark:text-red-400">{error}</p>}
+        <div className="my-8 flex flex-wrap gap-3 print:hidden">{user ? <Link href={`/orders/${encodeURIComponent(placed.orderId)}`} className="btn btn-primary">View order</Link> : <Link href={`/track-order?order=${encodeURIComponent(placed.orderId)}`} className="btn btn-primary">Track this order</Link>}<button type="button" onClick={() => window.print()} className="btn btn-outline">Print</button><Link href="/products" className="btn btn-outline">Continue shopping</Link></div>
+        <OrderDetails order={placed} />
+      </div>
+    </main>
+  );
 
-          <button onClick={() => router.push("/")} className="mt-8 w-full h-12 rounded-xl bg-secondary text-white font-bold hover:opacity-90 transition">
-            Continue Shopping
-          </button>
-        </div>
-      </main>
-    );
-  }
+  if (!hydrated) return <main className="page"><div role="status" aria-label="Loading checkout" className="shell"><div className="h-96 animate-pulse rounded-3xl bg-muted" /></div></main>;
+  if (!cart.length) return <main className="page"><div className="shell"><h1 className="title mb-8">Checkout</h1><EmptyState title="Your cart is empty" text="Add something to your cart before checking out." href="/products" action="Browse products" /></div></main>;
 
-  // ======================================
-  // MAIN UI
-  // ======================================
+  const unitPrice = (productId?: string, sku?: string) => quote?.items.find((line) => line.productId === productId && (line.variantSku || "") === (sku || ""))?.unitPrice;
+  const selected = saved.find((item) => JSON.stringify(pick(item)) === JSON.stringify(values));
+  const heading = "mb-5 text-xl font-semibold";
+
   return (
-    <>
-      <main className="min-h-screen bg-neutral-50 dark:bg-background text-neutral-900 dark:text-white pt-28 pb-24 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto">
-          {/* HEADER */}
-          <div className="mb-10">
-            <Link href="/cart" className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-500 dark:text-gray-400 hover:text-secondary transition mb-4">
-              <ArrowLeft size={16} />
-              Back to Cart
-            </Link>
-            <h1 className="text-4xl font-black tracking-tight">Secure Checkout</h1>
+    <main className="page">
+      <form onSubmit={placeOrder} className="shell">
+        <h1 className="title">Checkout</h1>
+        {!user && <p className="mt-3 text-subtle">Checking out as a guest. <Link href="/login?next=/checkout" className="link">Sign in</Link> to use saved addresses and see your order history.</p>}
+        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem]">
+          <div className="space-y-10">
+            <section>
+              <h2 className={heading}>Delivery</h2>
+              {saved.length > 0 && <label className="field-label mb-4">Saved addresses<select value={selected?._id || ""} onChange={(event) => { const address = saved.find((item) => item._id === event.target.value); setValues(address ? pick(address) : { ...values, address: "", city: "" }); }} className="field mt-1.5"><option value="">Use a different address</option>{saved.map((item) => <option key={item._id} value={item._id}>{item.label}: {item.address}, {item.city}</option>)}</select></label>}
+              <AddressFields values={values} onChange={setValues} />
+              <label className="field-label mt-4">Email<input type="email" required maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="field mt-1.5" /></label>
+              <label className="field-label mt-4">Delivery notes (optional)<textarea maxLength={500} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="field mt-1.5 min-h-20" /></label>
+              {user && !selected && <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={saveAddress} onChange={(event) => setSaveAddress(event.target.checked)} className="size-4 accent-secondary" />Save this address to my account</label>}
+            </section>
+            <fieldset>
+              <legend className={heading}>Payment</legend>
+              <div className="space-y-3">{availableMethods({ bankTransfer: Boolean(bank), card }).map((option) => <label key={option.value} className={`flex cursor-pointer gap-4 rounded-2xl border p-5 ${method === option.value ? "border-secondary bg-secondary/5" : "border-border"}`}><input type="radio" name="method" value={option.value} checked={method === option.value} onChange={() => setMethod(option.value)} className="mt-1 size-4 accent-secondary" /><span><span className="block font-medium">{option.label}</span><span className="text-sm text-subtle">{option.text}</span></span></label>)}</div>
+              {method === "BANK_TRANSFER" && bank && (
+                <div className="mt-4 rounded-2xl bg-muted p-5">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm"><dt className="text-subtle">Bank</dt><dd>{bank.bankName}, {bank.branch}</dd><dt className="text-subtle">Name</dt><dd>{bank.accountName}</dd><dt className="text-subtle">Account</dt><dd className="select-all font-semibold">{bank.accountNumber}</dd><dt className="text-subtle">Amount</dt><dd className="font-semibold">{ready && quote ? formatPrice(quote.total) : "…"}</dd></dl>
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="field-label">Transfer reference<input required minLength={3} maxLength={100} value={transfer.reference} onChange={(event) => setTransfer({ ...transfer, reference: event.target.value })} className="field mt-1.5" /></label><label className="field-label">Transfer date<input type="date" required max={today()} value={transfer.date} onChange={(event) => setTransfer({ ...transfer, date: event.target.value })} className="field mt-1.5" /></label></div>
+                </div>
+              )}
+            </fieldset>
           </div>
-
-          {/* EMPTY */}
-          {cartItems.length === 0 ? (
-            <div className="bg-white dark:bg-card border border-border rounded-3xl p-10 text-center">
-              <h2 className="text-2xl font-bold">Cart is Empty</h2>
-              <Link href="/products" className="mt-6 inline-flex px-6 py-3 rounded-xl bg-secondary text-white font-bold">
-                Browse Products
-              </Link>
-            </div>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setShowConfirmModal(true);
-              }}
-              className="grid lg:grid-cols-5 gap-8"
-            >
-              {/* LEFT */}
-              <div className="lg:col-span-3 space-y-6">
-                {/* SHIPPING */}
-                <div className="bg-white dark:bg-card border border-border rounded-3xl p-8">
-                  <h2 className="text-2xl font-black flex items-center gap-3 mb-6">
-                    <Truck size={22} className="text-secondary" />
-                    Shipping Details
-                  </h2>
-                  <div className="space-y-4">
-                    <input type="text" required placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                    <input type="tel" required placeholder="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                    <input type="email" required placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                    <input type="text" required placeholder="Street Address" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <input type="text" required placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                      <select value={district} onChange={(e) => setDistrict(e.target.value)} className="w-full h-12 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary">
-                        {districts.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <textarea placeholder="Additional Notes (Optional)" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full min-h-28 rounded-xl border border-border bg-transparent px-4 py-4 outline-none focus:border-secondary resize-none" />
-                  </div>
-                </div>
-
-                <div className="bg-white dark:bg-card border border-border rounded-3xl p-8">
-                  <h2 className="text-2xl font-black flex items-center gap-3 mb-6">
-                    <CreditCard size={22} className="text-secondary" />
-                    Payment Method
-                  </h2>
-
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {paymentOptions.map((option) => (
-                      <button key={option.value} type="button" disabled={option.value === "BANK_TRANSFER" && !bankAccount} onClick={() => setPaymentMethod(option.value)} className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition disabled:opacity-50 disabled:cursor-not-allowed ${paymentMethod === option.value ? "border-secondary bg-secondary/5" : "border-border hover:border-neutral-300"}`}>
-                        <span className={paymentMethod === option.value ? "text-secondary" : "text-neutral-400"}>{option.icon}</span>
-                        <span className="font-bold text-sm">{option.label}</span>
-                        <span className="text-xs text-neutral-500">{option.desc}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {!bankAccount && <p className="mt-3 text-sm text-neutral-500">Bank Transfer is currently unavailable. Cash on Delivery is available.</p>}
-                  {paymentMethod === "BANK_TRANSFER" && bankAccount && (
-                    <div className="mt-5 rounded-2xl border border-border bg-neutral-50 dark:bg-white/5 p-4 text-sm space-y-3">
-                      <p className="font-bold">Bank Transfer Details</p>
-                      <p>Bank: {bankAccount.bankName}</p>
-                      <p>Account Name: {bankAccount.accountName}</p>
-                      <p>Account Number: {bankAccount.accountNumber}</p>
-                      <p>Branch: {bankAccount.branch}</p>
-
-                      <div className="grid gap-3 pt-2">
-                        <input type="text" required value={bankTransferReference} onChange={(e) => setBankTransferReference(e.target.value)} placeholder="Transfer reference number" className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                        <div className="grid sm:grid-cols-2 gap-3">
-                          <input type="date" required value={bankTransferDate} onChange={(e) => setBankTransferDate(e.target.value)} className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                          <input type="number" min="0" step="0.01" required value={bankTransferAmount} onChange={(e) => setBankTransferAmount(e.target.value)} placeholder="Transferred amount" className="w-full h-11 rounded-xl border border-border bg-transparent px-4 outline-none focus:border-secondary" />
-                        </div>
-                        <label className="block text-xs text-neutral-500">
-                          Optional payment slip file name (file contents are not uploaded)
-                          <input type="file" className="mt-2 block w-full text-sm text-neutral-500 file:mr-4 file:rounded-xl file:border-0 file:bg-secondary/10 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-secondary" onChange={(e) => setBankTransferProofName(e.target.files?.[0]?.name || "")} />
-                        </label>
-                      </div>
-
-                      <p className="text-xs text-neutral-500">The submitted amount is not treated as proof of payment. The transfer will remain pending verification until an authorized admin confirms it.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* RIGHT */}
-              <div className="lg:col-span-2">
-                <div className="sticky top-28 bg-white dark:bg-card border border-border rounded-3xl p-8">
-                  <h2 className="text-2xl font-black mb-6">Order Summary</h2>
-                  <div className="space-y-5">
-                    {cartItems.map((item) => (
-                      <div key={item._id} className="flex min-w-0 items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white border border-border shrink-0">
-                            <Image src={item.image || "/placeholder.jpg"} alt={item.name} fill sizes="64px" className="object-contain" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-bold line-clamp-1">{item.name}</p>
-                            <p className="text-sm text-neutral-500">Qty: {item.quantity}</p>
-                          </div>
-                        </div>
-                        <p className="shrink-0 whitespace-nowrap text-sm font-black">LKR {(itemPrice(item) * item.quantity).toLocaleString()}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* TOTALS */}
-                  <div className="mt-8 pt-6 border-t border-border space-y-4">
-                    <div className="flex justify-between">
-                      <span>Subtotal</span>
-                      <span>LKR {subtotal.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Shipping</span>
-                      <span>LKR {shipping.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between text-xl font-black pt-4 border-t border-border">
-                      <span>Total</span>
-                      <span className="text-secondary">LKR {total.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* ERROR */}
-                  {quoteError && <p role="alert" className="mt-4 text-sm text-red-500">{quoteError}</p>}
-                  <button type="button" onClick={() => { setQuotedKey(""); setQuoteError(""); setQuoteRefresh(value => value + 1); }} className="mt-3 text-sm underline">Refresh prices and delivery</button>
-                  {!quoteReady && !quoteError && <p className="mt-4 text-sm">Checking prices and delivery charges...</p>}
-                  {errorMessage && <div className="mt-6 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-semibold">{errorMessage}</div>}
-
-                  <button type="submit" disabled={orderProcessing || !quoteReady} className="mt-8 w-full h-14 rounded-2xl bg-secondary text-white font-black hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100">
-                    {orderProcessing ? "Placing Order..." : `Place Order - LKR ${total.toLocaleString()}`}
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
+          <section aria-label="Order summary" className="self-start rounded-2xl bg-muted p-6 lg:sticky lg:top-28">
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Order summary</h2><Link href="/cart" className="link text-sm">Edit cart</Link></div>
+            <ul className="mb-5 space-y-3 text-sm">{cart.map((item) => <li key={lineKey(item)} className="flex justify-between gap-4"><span>{item.name}{item.variantName && ` (${item.variantName})`} <span className="text-subtle">× {item.quantity}</span></span><span className="shrink-0">{formatPrice((unitPrice(item.productId || item._id, item.variantSku) ?? item.price) * item.quantity)}</span></li>)}</ul>
+            <CouponField code={coupon} quote={ready ? quote : null} onChange={setCoupon} />
+            <div aria-busy={!ready} className={`mt-5 border-t border-border pt-5 ${ready || quoteError ? "" : "opacity-60"}`}>{quoteError ? <div role="alert" className="text-sm"><p className="text-red-700 dark:text-red-400">{quoteError}</p><button type="button" onClick={refresh} className="link min-h-11">Check again</button></div> : quote ? <Totals subtotal={quote.subtotal} shipping={quote.shipping} discount={quote.discountGiven} total={quote.total} /> : <p className="text-sm">Checking current prices…</p>}</div>
+            {error && <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">{error}</p>}
+            <button disabled={busy || !ready} className="btn btn-primary mt-6 w-full">{busy ? "Placing order…" : method === "CARD" ? "Place order and pay" : "Place order"}</button>
+            <p className="mt-4 text-sm text-subtle">By ordering you accept our <Link href="/terms-and-conditions" className="link">terms</Link> and <Link href="/refund-policy" className="link">refund policy</Link>.</p>
+          </section>
         </div>
-      </main>
-
-      {/* ====================================== */}
-      {/* CONFIRM MODAL */}
-      {/* ====================================== */}
-      {showConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-neutral-900 rounded-3xl border border-border shadow-2xl">
-            {/* HEADER */}
-            <div className="px-6 py-5 border-b border-border">
-              <h2 className="text-2xl font-black text-neutral-900 dark:text-white">Confirm Your Order</h2>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">Please review your order details before placing the order.</p>
-            </div>
-
-            {/* BODY */}
-            <div className="p-6 space-y-5">
-              {/* CUSTOMER */}
-              <div className="space-y-2">
-                <h3 className="font-black text-lg">Customer Details</h3>
-                <div className="text-sm space-y-1 text-neutral-600 dark:text-neutral-300">
-                  <p>
-                    <span className="font-bold">Name:</span> {name}
-                  </p>
-                  <p>
-                    <span className="font-bold">Phone:</span> {phone}
-                  </p>
-                  <p>
-                    <span className="font-bold">Email:</span> {email}
-                  </p>
-                  <p>
-                    <span className="font-bold">Address:</span> {address}
-                  </p>
-                  <p>
-                    <span className="font-bold">City:</span> {city}
-                  </p>
-                  <p>
-                    <span className="font-bold">District:</span> {district}
-                  </p>
-                  <p>
-                    <span className="font-bold">Payment:</span> {paymentMethod === "BANK_TRANSFER" ? "Bank Transfer (pending verification)" : "Cash on Delivery"}
-                  </p>
-                </div>
-              </div>
-
-              {/* ORDER */}
-              <div className="space-y-2 border-t border-border pt-5">
-                <h3 className="font-black text-lg">Order Summary</h3>
-                <div className="space-y-2 max-h-52 overflow-y-auto">
-                  {cartItems.map((item) => (
-                    <div key={item._id} className="flex justify-between text-sm">
-                      <span>
-                        {item.name} x{item.quantity}
-                      </span>
-                      <span className="font-bold">LKR {(itemPrice(item) * item.quantity).toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="border-t border-border pt-4 flex justify-between text-lg font-black">
-                  <span>Total</span>
-                  <span className="text-secondary">LKR {total.toLocaleString()}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* FOOTER */}
-            <div className="p-6 border-t border-border flex gap-4">
-              {/* CANCEL */}
-              <button type="button" onClick={() => setShowConfirmModal(false)} className="flex-1 h-12 rounded-2xl border border-border bg-neutral-100 dark:bg-white/5 font-bold hover:bg-neutral-200 dark:hover:bg-white/10 transition">
-                Cancel
-              </button>
-              {/* CONFIRM */}
-              <button
-                type="button"
-                onClick={async () => {
-                  setShowConfirmModal(false);
-                  await handlePlaceOrder();
-                }}
-                disabled={orderProcessing || !quoteReady}
-                className="flex-1 h-12 rounded-2xl bg-secondary text-white font-black hover:opacity-90 transition disabled:opacity-50"
-              >
-                {orderProcessing ? "Processing..." : "Confirm Order"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      </form>
+    </main>
   );
 }

@@ -1,58 +1,40 @@
-import type { Metadata } from "next";
-
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-
 import "./globals.css";
-
 import Header from "@/app/components/Header";
 import Footer from "./components/Footer";
-
-import { GoogleOAuthProvider } from "@react-oauth/google";
-
 import { Providers } from "./theme-provider";
+import { getCategories, getSettings, SITE_URL } from "@/lib/server";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const description = "Shop CCTV cameras and smart security products with island-wide delivery and professional installation in Sri Lanka.";
 
 export const metadata: Metadata = {
-  title: "CAMX.lk | CCTV & Smart Security Solutions",
-
-  description: "Professional CCTV cameras and smart security systems.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "CAMX.lk | CCTV & Smart Security Solutions", template: "%s | CAMX.lk" },
+  description,
+  openGraph: { type: "website", siteName: "CAMX.lk", locale: "en_LK", title: "CAMX.lk | CCTV & Smart Security Solutions", description, images: ["/hero-light.png"] },
+  twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0a0f1c" }] };
+
+// Applies the saved theme before first paint so dark mode never flashes white.
+const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const [categories, settings] = await Promise.all([getCategories(), getSettings()]);
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body
-        className="
-          min-h-screen
-          bg-background
-          text-foreground
-          antialiased
-          transition-colors
-          duration-300
-        "
-      >
-        <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}>
-          <Providers>
-            <Header />
-
-            <main className="flex-1">{children}</main>
-
-            <Footer />
-          </Providers>
-        </GoogleOAuthProvider>
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <Providers>
+          <Header categories={categories} announcement={settings.announcement} />
+          <div id="content">{children}</div>
+          <Footer settings={settings} />
+        </Providers>
       </body>
     </html>
   );

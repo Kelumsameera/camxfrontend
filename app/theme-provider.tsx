@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Toaster } from "react-hot-toast";
+import BagSync from "./components/BagSync";
+import ConsentBanner from "./components/ConsentBanner";
 
 const ThemeContext = createContext<{
   theme: string;
@@ -48,7 +50,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <GoogleOAuthProvider clientId={googleClientId}>
       <ThemeContext.Provider value={{ theme, setTheme }}>
         {children}
-        <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
+        <BagSync />
+        <ConsentBanner />
+        <Toaster position="top-right" containerStyle={{ top: 88 }} toastOptions={{ duration: 4000 }} />
       </ThemeContext.Provider>
     </GoogleOAuthProvider>
   );

@@ -1,162 +1,39 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FaBoxOpen, FaSignOutAlt, FaUserCircle } from "react-icons/fa";
+import { useEffect, useRef, useState } from "react";
+import { CircleUserRound } from "lucide-react";
+import { signOut, useUser } from "@/lib/auth";
+import { isRemoteUnknown } from "@/lib/shop";
 
-type UserType = {
-  name: string;
-  email: string;
-  role: string;
-  image?: string;
-};
-
-type Props = {
-  compact?: boolean;
-};
-
-export default function UserData({ compact = false }: Props) {
+export default function UserData({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
-
-  // Lazy Initialization: මූලික අවස්ථාවේම දත්ත ලබාගැනීම
-  const [user, setUser] = useState<UserType | null>(() => {
-    if (typeof window !== "undefined") {
-      const storedUser = localStorage.getItem("CAMX_USER");
-      return storedUser ? JSON.parse(storedUser) : null;
-    }
-    return null;
-  });
-
-  const [hydrated, setHydrated] = useState(false);
+  const user = useUser();
+  const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
-  // Hydration අවසානය තහවුරු කිරීම (ESLint error එක මඟහරිමින්)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHydrated(true);
-  }, []);
+    if (!open) return;
+    const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
 
-  // =========================
-  // PREVENT HYDRATION ERROR
-  // =========================
-  if (!hydrated) {
-    return <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 animate-pulse" />;
-  }
+  if (!user) return compact ? <div className="flex gap-3"><Link href="/login" className="btn btn-primary flex-1">Sign in</Link><Link href="/register" className="btn btn-outline flex-1">Register</Link></div> : <Link href="/login" aria-label="Sign in" className="icon-btn"><CircleUserRound size={22} /></Link>;
 
-  // =========================
-  // NO USER
-  // =========================
-  if (!user) {
-    return (
-      <Link href="/login" className="flex items-center justify-center w-10 h-10 rounded-full bg-secondary text-white hover:scale-105 transition">
-        <FaUserCircle size={20} />
-      </Link>
-    );
-  }
+  const links = [["My account", "/account"], ["My orders", "/orders"], ...(user.role === "admin" ? [["Admin panel", "/admin"]] : [])];
+  const logout = () => { setOpen(false); signOut(); router.push("/login"); };
+  const items = <>{links.map(([label, href]) => <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-muted">{label}</Link>)}<button type="button" onClick={logout} className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm text-red-700 hover:bg-muted dark:text-red-400">Sign out</button></>;
+  const details = <><p className="truncate text-sm font-semibold">{user.name || user.email}</p><p className="truncate text-sm text-subtle">{user.email}</p></>;
+  if (compact) return <div><div className="mb-2 px-3">{details}</div>{items}</div>;
 
-  // =========================
-  // LOGOUT
-  // =========================
-  const handleLogout = () => {
-    localStorage.removeItem("CAMX_TOKEN");
-    localStorage.removeItem("CAMX_USER");
-    setUser(null);
-    router.push("/login");
-  };
-
-  // =========================
-  // SAFE IMAGE
-  // =========================
-  const imageSrc = user.image && typeof user.image === "string" && user.image.trim() !== "" && (user.image.startsWith("http://") || user.image.startsWith("https://") || user.image.startsWith("/")) ? user.image : "/default-avatar.png";
-
-  // =========================
-  // MOBILE VIEW
-  // =========================
-  if (compact) {
-    return (
-      <div className="w-full flex flex-col gap-4">
-        {/* USER */}
-        <div className="flex items-center gap-3">
-          <Image src={imageSrc} alt={user.name || "User"} width={40} height={40} unoptimized priority className="rounded-full border border-gray-200 dark:border-gray-700" />
-          <div>
-            <p className="font-bold text-sm text-gray-800 dark:text-white">{user.name}</p>
-            <p className="text-[10px] text-gray-500 dark:text-gray-400">{user.email}</p>
-          </div>
-        </div>
-
-        {/* MENU */}
-        <div className="flex flex-col gap-1 border-t border-gray-100 dark:border-gray-800 pt-3">
-          {/* ORDERS */}
-          <Link href="/orders" className="flex items-center gap-3 text-sm font-semibold py-2.5 px-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition">
-            <FaBoxOpen className="text-cyan-400" /> My Orders
-          </Link>
-
-          {/* ADMIN */}
-          {user.role === "admin" && (
-            <Link href="/admin" className="flex items-center gap-3 text-sm font-semibold py-2.5 px-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition">
-              <FaUserCircle className="text-cyan-400" /> Admin Panel
-            </Link>
-          )}
-
-          {/* LOGOUT */}
-          <button onClick={handleLogout} className="flex items-center gap-3 text-sm font-semibold py-2.5 px-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-lg transition">
-            <FaSignOutAlt /> Logout
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // =========================
-  // DESKTOP VIEW
-  // =========================
+  const image = user.image && /^(https:\/\/|\/)/.test(user.image) ? user.image : "/default-avatar.png";
   return (
-    <div className="relative">
-      {/* BUTTON */}
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2 transition-transform duration-200 hover:scale-105">
-        <Image src={imageSrc} alt={user.name || "User"} width={40} height={40} unoptimized className="rounded-full border-2 border-cyan-400 shadow-sm" />
-        <span className="hidden lg:block text-sm font-bold text-gray-800 dark:text-white">{user.name}</span>
-      </button>
-
-      {/* DROPDOWN */}
-      {open && (
-        <>
-          {/* BACKDROP */}
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-
-          {/* MENU */}
-          <div className="absolute right-0 mt-3 w-56 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-[0_10px_40px_-15px_rgba(0,0,0,0.2)] z-50 p-2">
-            {/* USER INFO */}
-            <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-800 mb-1">
-              <p className="font-black text-xs text-gray-400 uppercase tracking-wider">Account</p>
-              <p className="font-bold text-sm text-gray-800 dark:text-white truncate">{user.name}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
-            </div>
-
-            {/* ORDERS */}
-            <Link href="/orders" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition">
-              <FaBoxOpen size={16} className="text-cyan-400" /> My Orders
-            </Link>
-
-            {/* ADMIN */}
-            {user.role === "admin" && (
-              <Link href="/admin" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition">
-                <FaUserCircle size={16} className="text-cyan-400" /> Admin Panel
-              </Link>
-            )}
-
-            {/* DIVIDER */}
-            <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
-
-            {/* LOGOUT */}
-            <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-lg transition">
-              <FaSignOutAlt size={16} /> Logout
-            </button>
-          </div>
-        </>
-      )}
+    <div ref={root} className="relative" onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
+      <button type="button" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen(!open)} className="icon-btn"><Image src={image} alt="" width={32} height={32} unoptimized={isRemoteUnknown(image)} className="size-8 rounded-full border border-border object-cover" /></button>
+      {open && <div className="panel absolute right-0 top-full z-50 mt-2 w-60 p-2 shadow-xl"><div className="mb-1 border-b border-border px-3 py-2">{details}</div>{items}</div>}
     </div>
   );
 }
