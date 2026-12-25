@@ -13,7 +13,7 @@ export type Refund = { _id: string; refundId: string; orderId: string; amount: n
 type Payments = { transactions: Transaction[]; refunds: Refund[]; refundable: number; refundedAmount: number; gatewayRefunds: boolean; canReconcile: boolean };
 
 export const TONES: Record<string, "good" | "warn" | "bad" | "plain"> = { completed: "good", requested: "warn", approved: "warn", processing: "warn", pending: "warn", failed: "bad", unexpected: "bad" };
-export const PROVIDERS: Record<string, string> = { payhere: "PayHere", bank_transfer: "Bank transfer", cod: "Cash on delivery", cash: "Cash at till", manual: "Recorded by staff" };
+export const PROVIDERS: Record<string, string> = { payhere: "PayHere", bank_transfer: "Bank transfer", cod: "Cash on delivery", cash: "Cash at till", card_terminal: "Card machine", manual: "Recorded by staff" };
 export const KINDS: Record<string, string> = { payment: "Payment", refund: "Refund", chargeback: "Chargeback", notice: "Notice" };
 const METHODS: Record<string, string> = { gateway: "Through PayHere", bank: "Bank transfer", cash: "Cash", other: "Other" };
 

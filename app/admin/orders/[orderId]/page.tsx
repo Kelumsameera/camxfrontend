@@ -7,9 +7,11 @@ import { useState, type FormEvent } from "react";
 import BankTransferVerification, { type BankTransferOrder } from "@/app/components/BankTransferVerification";
 import CashCollection, { type CashOrder } from "@/app/components/CashCollection";
 import OrderDetails, { StatusPill } from "@/app/components/OrderDetails";
+import { hasPermission, useUser } from "@/lib/auth";
 import { dateTime, send } from "@/lib/admin";
 import { statusLabel, type Order } from "@/lib/orders";
 import { useApi } from "@/lib/useApi";
+import SerialAssignment from "../SerialAssignment";
 import { OrderPayments } from "../../payments-ui";
 import { AdminPage, Check, Field, LoadState } from "../../ui";
 
@@ -41,12 +43,13 @@ function StatusForm({ order, onDone }: { order: AdminOrder; onDone: () => void }
 
 export default function AdminOrderPage() {
   const { orderId } = useParams<{ orderId: string }>();
+  const user = useUser();
   const path = `/api/orders/${orderId}`;
   const { data: order, loading, error, reload } = useApi<AdminOrder>(path);
   if (!order) return <AdminPage title="Order"><LoadState loading={loading} error={error} retry={reload} /></AdminPage>;
   const phone = order.phone || order.customerPhone;
   return (
-    <AdminPage title={order.orderId} actions={<button type="button" onClick={() => window.print()} className="btn btn-outline print:hidden"><Printer size={16} aria-hidden />Print</button>}>
+    <AdminPage title={order.orderId} actions={<Link href={`/admin/orders/${orderId}/invoice`} className="btn btn-outline print:hidden"><Printer size={16} aria-hidden />Invoice</Link>}>
       <p className="flex flex-wrap items-center gap-3 text-subtle print:hidden"><Link href="/admin/orders" className="link">All orders</Link><StatusPill status={order.status} />{dateTime(order.createdAt)}</p>
       {error && <p role="alert">{error}</p>}
       <div className="grid gap-8 xl:grid-cols-[1fr_22rem]">
@@ -55,6 +58,7 @@ export default function AdminOrderPage() {
           <section className="panel p-5"><h2 className="mb-3 font-semibold">Customer</h2><p>{order.name || order.customerName}</p>{order.email && !order.email.endsWith("@store.local") && <a href={`mailto:${order.email}`} className="link block break-all">{order.email}</a>}{phone && phone !== "N/A" && <a href={`tel:${phone}`} className="link block">{phone}</a>}</section>
           {order.returnRequest?.status === "Requested" && <section className="panel p-5"><h2 className="font-semibold">Return requested</h2><p className="mt-2 text-sm">{order.returnRequest.reason}</p><p className="mt-2 text-sm text-subtle">To accept, move the order to Returned below.</p><button type="button" onClick={async () => { if (await send("patch", `${path}/return/reject`, {}, "Return declined.")) reload(); }} className="btn btn-outline mt-4 w-full">Decline return</button></section>}
           <section className="panel p-5"><h2 className="mb-4 font-semibold">Status</h2><StatusForm order={order} onDone={reload} /></section>
+          {hasPermission(user, "orders") && <SerialAssignment order={order} onDone={reload} />}
           <BankTransferVerification order={order} onDone={reload} />
           <CashCollection order={order} onDone={reload} />
           <OrderPayments key={`${order.paymentStatus}-${order.status}`} order={order} onDone={reload} />

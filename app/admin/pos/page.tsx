@@ -11,15 +11,18 @@ import { getCollection } from "@/lib/collections";
 import { errorMessage } from "@/lib/errors";
 import type { Order } from "@/lib/orders";
 import { formatPrice, isRemoteUnknown, nameOf, safeImage, type Product } from "@/lib/shop";
-import { Field, LoadState } from "../ui";
+import { splitSerials, type ReceiptSettings, type Till } from "@/lib/stock";
+import { useApi } from "@/lib/useApi";
+import { Field, LoadState, Tabs } from "../ui";
 import POSReceipt from "./POSReceipt";
+import { OpenTill, TillModal, TillSummary } from "./TillPanel";
 
 // One sellable thing: a product, or one option of a product.
-type Item = { key: string; productId: string; variantSku?: string; name: string; option: string; price: number; stock: number; image: string; category: string; codes: string[] };
+type Item = { key: string; productId: string; variantSku?: string; name: string; option: string; price: number; stock: number; image: string; category: string; codes: string[]; trackSerials: boolean };
 type PaidOrder = Order & { customerPhone?: string; discountPercent?: number };
 
 const itemsOf = (product: Product): Item[] => {
-  const base = { productId: product.productId, name: product.name, category: nameOf(product.category) || "Other" };
+  const base = { productId: product.productId, name: product.name, category: nameOf(product.category) || "Other", trackSerials: Boolean(product.trackSerials) };
   if (product.variants?.length) return product.variants.map((option) => ({ ...base, key: `${product.productId}/${option.sku}`, variantSku: option.sku, option: option.name, price: option.price, stock: option.stock, image: option.image || product.images[0], codes: [option.sku] }));
   return [{ ...base, key: product.productId, option: "", price: product.price, stock: product.stock, image: product.images[0], codes: [product.sku, product.barcode, product.productId].filter((code): code is string => Boolean(code)) }];
 };
@@ -32,6 +35,13 @@ export default function PosPage() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [discount, setDiscount] = useState("");
   const [customer, setCustomer] = useState({ name: "", phone: "" });
+  const [serials, setSerials] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
+  const session = useApi<{ session: Till | null }>("/api/pos/session");
+  const receipt = useApi<ReceiptSettings>("/api/pos/receipt");
+  const [panel, setPanel] = useState(false);
+  const [ended, setEnded] = useState<Till | null>(null);
+  const till = session.data?.session;
   const [received, setReceived] = useState("");
   const [paid, setPaid] = useState<PaidOrder | null>(null);
   const [saving, setSaving] = useState(false);
@@ -70,37 +80,43 @@ export default function PosPage() {
     busy.current = true;
     setSaving(true);
     try {
-      const payload = { items: lines.map(({ productId, variantSku, quantity }) => ({ productId, variantSku, quantity })), expectedTotal: total, paymentMethod: "CASH", customerName: customer.name.trim() || "Walk-in customer", customerPhone: customer.phone.trim(), discountPercent: percent };
+      const payload = { items: lines.map(({ key, productId, variantSku, quantity }) => ({ productId, variantSku, quantity, ...(serials[key] && { serials: splitSerials(serials[key]) }) })), expectedTotal: total, paymentMethod: method, customerName: customer.name.trim() || "Walk-in customer", customerPhone: customer.phone.trim(), discountPercent: percent };
       const { data } = await axios.post<{ order: PaidOrder }>(apiUrl("/api/orders/pos/checkout"), payload, { headers: await checkoutHeaders("pos", payload) });
       clearCheckoutAttempt("pos");
       setPaid(data.order);
+      void session.reload();
     } catch (failure) { toast.error(errorMessage(failure, "Unable to complete the sale.")); void load(); }
     finally { busy.current = false; setSaving(false); }
   }
-  function newSale() { setPaid(null); setCart({}); setDiscount(""); setReceived(""); setCustomer({ name: "", phone: "" }); void load(); }
+  function newSale() { setPaid(null); setCart({}); setDiscount(""); setReceived(""); setSerials({}); setMethod("CASH"); setCustomer({ name: "", phone: "" }); void load(); }
 
+  if (ended) return <div className="mx-auto max-w-md space-y-5 p-6"><h1 className="text-2xl font-semibold">Till closed</h1><TillSummary till={ended} /><button type="button" onClick={() => { setEnded(null); session.setData({ session: null }); }} className="btn btn-primary print:hidden">Done</button></div>;
+  if (!session.data) return <div className="p-6"><LoadState loading={session.loading} error={session.error} retry={session.reload} /></div>;
+  if (!till && !paid) return <OpenTill onOpen={(next) => session.setData({ session: next })} />;
   if (paid) return (
     <div className="mx-auto max-w-md space-y-6 p-6 print:p-0">
-      <div role="status" className="text-center print:hidden"><h1 className="text-2xl font-semibold">Sale complete</h1><p className="mt-1 text-subtle">{paid.orderId}</p>{Number(received) >= paid.total && <p className="mt-3 text-xl">Change to give: <strong>{formatPrice(Number(received) - paid.total)}</strong></p>}<div className="mt-5 flex justify-center gap-3"><button type="button" onClick={() => window.print()} className="btn btn-outline"><Printer size={16} aria-hidden />Print receipt</button><button type="button" autoFocus onClick={newSale} className="btn btn-primary">New sale</button></div></div>
-      <POSReceipt cart={paid.items.map((line) => ({ productId: `${line.productId}/${line.variantSku || ""}`, name: line.variantName ? `${line.name} (${line.variantName})` : line.name, price: line.unitPrice, cartQuantity: line.quantity }))} subTotal={paid.subtotal} discountAmount={paid.discountGiven || 0} grandTotal={paid.total} customerName={paid.customerName || ""} customerPhone={paid.customerPhone} paymentMethod={paid.paymentMethod} orderId={paid.orderId} discountPercent={paid.discountPercent} createdAt={paid.createdAt} />
+      <div role="status" className="text-center print:hidden"><h1 className="text-2xl font-semibold">Sale complete</h1><p className="mt-1 text-subtle">{paid.orderId}</p>{paid.paymentMethod === "CASH" && Number(received) >= paid.total && <p className="mt-3 text-xl">Change to give: <strong>{formatPrice(Number(received) - paid.total)}</strong></p>}<div className="mt-5 flex justify-center gap-3"><button type="button" onClick={() => window.print()} className="btn btn-outline"><Printer size={16} aria-hidden />Print receipt</button><button type="button" autoFocus onClick={newSale} className="btn btn-primary">New sale</button></div></div>
+      {receipt.data && <><style>{`@page { size: ${receipt.data.width}mm auto; margin: 4mm; }`}</style><POSReceipt order={paid} settings={receipt.data} received={paid.paymentMethod === "CASH" ? Number(received) : 0} /></>}
     </div>
   );
 
   return (
     <div className="grid lg:h-dvh lg:grid-cols-[1fr_24rem]">
       <div className="min-w-0 space-y-4 p-4 sm:p-6 lg:overflow-y-auto">
-        <h1 className="text-2xl font-semibold tracking-tight">Point of sale</h1>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Point of sale</h1><button type="button" onClick={() => setPanel(true)} className="btn btn-outline">Till</button></div>
+        {panel && till && <TillModal till={till} onChange={(next) => session.setData({ session: next })} onClose={() => setPanel(false)} onEnded={(next) => { setPanel(false); setEnded(next); }} />}
         <form onSubmit={scan} className="flex flex-wrap gap-3"><input autoFocus type="search" aria-label="Search or scan" placeholder="Search, or scan a barcode" value={search} onChange={(event) => setSearch(event.target.value)} className="field min-w-0 flex-1 basis-60" /><select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className="field w-auto max-w-full"><option value="">All categories</option>{categories.map((name) => <option key={name}>{name}</option>)}</select></form>
         <LoadState loading={!items} error={error} retry={load} />
         {items && (shown.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">{shown.map((item) => { const src = safeImage(item.image); return <li key={item.key}><button type="button" onClick={() => setQuantity(item, (cart[item.key] || 0) + 1)} className={`panel flex h-full w-full flex-col p-3 text-left hover:border-foreground/40 ${cart[item.key] ? "ring-2 ring-secondary" : ""}`}><Image src={src} alt="" width={200} height={200} unoptimized={isRemoteUnknown(src)} className="aspect-square w-full rounded-lg bg-white object-contain" /><span className="mt-2 flex-1 text-sm font-medium">{item.name}{item.option && <span className="block font-normal text-subtle">{item.option}</span>}</span><span className="mt-2 text-sm font-semibold">{formatPrice(item.price)}</span><span className="text-sm text-subtle">{item.stock} in stock</span></button></li>; })}</ul> : <p className="py-14 text-center text-subtle">No products match.</p>)}
       </div>
       <section aria-label="Current sale" className="flex flex-col border-t border-border bg-card lg:min-h-0 lg:border-l lg:border-t-0">
         <div className="flex items-center justify-between p-4"><h2 className="text-lg font-semibold">Current sale</h2>{lines.length > 0 && <button type="button" onClick={() => { if (window.confirm("Clear this sale?")) setCart({}); }} className="link min-h-10">Clear</button>}</div>
-        <ul className="flex-1 divide-y divide-border overflow-y-auto border-y border-border px-4 lg:min-h-24">{lines.length ? lines.map((line) => <li key={line.key} className="py-3 text-sm"><div className="flex justify-between gap-3"><span className="font-medium">{line.name}{line.option && <span className="font-normal text-subtle">, {line.option}</span>}</span><span className="whitespace-nowrap font-medium tabular-nums">{formatPrice(line.price * line.quantity)}</span></div><div className="mt-1 flex items-center"><button type="button" aria-label={`One less ${line.name}`} onClick={() => setQuantity(line, line.quantity - 1)} className="icon-btn"><Minus size={16} /></button><span aria-label="Quantity" className="w-8 text-center">{line.quantity}</span><button type="button" aria-label={`One more ${line.name}`} onClick={() => setQuantity(line, line.quantity + 1)} className="icon-btn"><Plus size={16} /></button><button type="button" aria-label={`Remove ${line.name}`} onClick={() => setQuantity(line, 0)} className="icon-btn ml-auto"><X size={16} /></button></div></li>) : <li className="py-10 text-center text-subtle">Choose a product to start.</li>}</ul>
+        <ul className="flex-1 divide-y divide-border overflow-y-auto border-y border-border px-4 lg:min-h-24">{lines.length ? lines.map((line) => <li key={line.key} className="py-3 text-sm"><div className="flex justify-between gap-3"><span className="font-medium">{line.name}{line.option && <span className="font-normal text-subtle">, {line.option}</span>}</span><span className="whitespace-nowrap font-medium tabular-nums">{formatPrice(line.price * line.quantity)}</span></div><div className="mt-1 flex items-center"><button type="button" aria-label={`One less ${line.name}`} onClick={() => setQuantity(line, line.quantity - 1)} className="icon-btn"><Minus size={16} /></button><span aria-label="Quantity" className="w-8 text-center">{line.quantity}</span><button type="button" aria-label={`One more ${line.name}`} onClick={() => setQuantity(line, line.quantity + 1)} className="icon-btn"><Plus size={16} /></button><button type="button" aria-label={`Remove ${line.name}`} onClick={() => setQuantity(line, 0)} className="icon-btn ml-auto"><X size={16} /></button></div>{line.trackSerials && <Field label={`Serial numbers (${splitSerials(serials[line.key] || "").length} of ${line.quantity})`}><input value={serials[line.key] || ""} onChange={(event) => setSerials({ ...serials, [line.key]: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); setSerials({ ...serials, [line.key]: `${(serials[line.key] || "").replace(/[,\s]+$/, "")}, ` }); } }} placeholder="Scan or type, separated by commas" className="field" /></Field>}</li>) : <li className="py-10 text-center text-subtle">Choose a product to start.</li>}</ul>
         <div className="space-y-3 p-4">
-          <div className="grid grid-cols-2 gap-3"><Field label="Customer"><input maxLength={100} placeholder="Walk-in" value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} className="field" /></Field><Field label="Phone"><input type="tel" maxLength={20} value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} className="field" /></Field><Field label="Discount (%)"><input type="number" min="0" max="100" step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} className="field" /></Field><Field label="Cash received"><input type="number" min="0" step="0.01" value={received} onChange={(event) => setReceived(event.target.value)} className="field" /></Field></div>
-          <dl className="space-y-1 text-sm"><div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{formatPrice(subtotal)}</dd></div>{discountAmount > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">−{formatPrice(discountAmount)}</dd></div>}<div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatPrice(total)}</dd></div>{received && lines.length > 0 && <div className="flex justify-between"><dt>{change >= 0 ? "Change" : "Still to pay"}</dt><dd className="tabular-nums">{formatPrice(Math.abs(change))}</dd></div>}</dl>
-          <button type="button" disabled={saving || !lines.length || (received !== "" && change < 0)} onClick={checkout} className="btn btn-primary w-full">{saving ? "Saving…" : `Take cash ${formatPrice(total)}`}</button>
+          <div className="grid grid-cols-2 gap-3"><Field label="Customer"><input maxLength={100} placeholder="Walk-in" value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} className="field" /></Field><Field label="Phone"><input type="tel" maxLength={20} value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} className="field" /></Field><Field label="Discount (%)"><input type="number" min="0" max="100" step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} className="field" /></Field>{method === "CASH" && <Field label="Cash received"><input type="number" min="0" step="0.01" value={received} onChange={(event) => setReceived(event.target.value)} className="field" /></Field>}</div>
+          <Tabs<"CASH" | "CARD"> label="Payment" value={method} onChange={setMethod} options={[{ value: "CASH", label: "Cash" }, { value: "CARD", label: "Card machine" }]} />
+          <dl className="space-y-1 text-sm"><div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{formatPrice(subtotal)}</dd></div>{discountAmount > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">−{formatPrice(discountAmount)}</dd></div>}<div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatPrice(total)}</dd></div>{method === "CASH" && received && lines.length > 0 && <div className="flex justify-between"><dt>{change >= 0 ? "Change" : "Still to pay"}</dt><dd className="tabular-nums">{formatPrice(Math.abs(change))}</dd></div>}</dl>
+          <button type="button" disabled={saving || !lines.length || (method === "CASH" && received !== "" && change < 0)} onClick={checkout} className="btn btn-primary w-full">{saving ? "Saving…" : `${method === "CASH" ? "Take cash" : "Card paid"} ${formatPrice(total)}`}</button>
         </div>
       </section>
     </div>

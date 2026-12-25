@@ -27,13 +27,13 @@ export default function OrderDetails({ order }: { order: Order }) {
       <ul className="divide-y divide-border border-y border-border">
         {order.items.map((item, index) => {
           const image = safeImage(item.image);
-          return <li key={index} className="flex items-center gap-4 py-4"><Image src={image} alt="" width={64} height={64} unoptimized={isRemoteUnknown(image)} className="size-16 shrink-0 rounded-xl border border-border bg-white object-contain p-1 print:hidden" /><div className="min-w-0 flex-1"><p className="font-medium">{item.name}</p><p className="text-sm text-subtle">{item.variantName && `${item.variantName}, `}{item.quantity} × {formatPrice(item.unitPrice)}</p></div><p className="font-medium">{formatPrice(item.quantity * item.unitPrice)}</p></li>;
+          return <li key={index} className="flex items-center gap-4 py-4"><Image src={image} alt="" width={64} height={64} unoptimized={isRemoteUnknown(image)} className="size-16 shrink-0 rounded-xl border border-border bg-white object-contain p-1 print:hidden" /><div className="min-w-0 flex-1"><p className="font-medium">{item.name}</p><p className="text-sm text-subtle">{item.variantName && `${item.variantName}, `}{item.quantity} × {formatPrice(item.unitPrice)}</p>{item.preorder && <p className="text-sm font-medium">Pre-order: we send it when it arrives</p>}{Boolean(item.serials?.length) && <p className="break-words text-sm text-subtle">Serial number: {item.serials!.join(", ")}</p>}</div><p className="font-medium">{formatPrice(item.quantity * item.unitPrice)}</p></li>;
         })}
       </ul>
       <div className="grid gap-8 sm:grid-cols-2">
         <div className="space-y-5 text-sm">
           {isTillSale(order) ? <p className="font-semibold">Sold in store</p> : order.address && <div><h2 className="font-semibold">Deliver to</h2><p className="mt-1 leading-6 text-subtle">{order.name}<br />{order.address}<br />{order.city}, {order.district}<br />{order.phone}</p></div>}
-          <div><h2 className="font-semibold">Payment</h2><p className="mt-1 text-subtle">{paymentLabel(order.paymentMethod)}, {order.paymentStatus.toLowerCase()}</p></div>
+          <div><h2 className="font-semibold">Payment</h2><p className="mt-1 text-subtle">{isTillSale(order) && order.paymentMethod === "CARD" ? "Card" : paymentLabel(order.paymentMethod)}, {order.paymentStatus.toLowerCase()}</p></div>
         </div>
         <Totals subtotal={order.subtotal} shipping={order.shipping} discount={order.discountGiven} total={order.total} />
       </div>
