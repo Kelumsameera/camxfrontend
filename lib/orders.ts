@@ -9,8 +9,8 @@ export type Order = {
 };
 
 // "paid", "fulfilled" and "COMPLETED" only appear on orders that need them or predate the current lifecycle.
-const LABELS: Record<string, string> = { pending: "Pending", paid: "Payment confirmed", confirmed: "Confirmed", processing: "Processing", packed: "Packed", shipped: "Shipped", delivered: "Delivered", fulfilled: "Fulfilled", COMPLETED: "Completed", cancelled: "Cancelled", returned: "Returned", refunded: "Refunded" };
-export const STATUSES = Object.keys(LABELS);
+const LABELS: Record<string, string> = { pending: "Pending", paid: "Payment confirmed", confirmed: "Confirmed", processing: "Processing", packed: "Packed", shipped: "Shipped", delivered: "Delivered", fulfilled: "Fulfilled", COMPLETED: "Completed", cancelled: "Cancelled", returned: "Returned", refunded: "Refunded", "partially refunded": "Part refunded" };
+export const STATUSES = Object.keys(LABELS).filter((key) => key !== "partially refunded");
 // Till sales are saved with "POS" where an online order has a city.
 export const isTillSale = (order: { city?: string }) => order.city === "POS";
 
