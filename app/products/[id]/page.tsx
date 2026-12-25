@@ -5,10 +5,11 @@ import JsonLd from "@/app/components/JsonLd";
 import ProductDetail from "@/app/components/ProductDetail";
 import ProductReviews from "@/app/components/ProductReviews";
 import ProductSection from "@/app/components/ProductSection";
+import ProductExtras from "@/app/components/ProductExtras";
 import RecentlyViewed from "@/app/components/RecentlyViewed";
 import Specifications from "@/app/components/Specifications";
-import { getProduct, getProductPage, getSettings, SITE_URL } from "@/lib/server";
-import { nameOf, productHref, safeImage, slugOf } from "@/lib/shop";
+import { getProduct, getProductPage, getRelated, getSettings, SITE_URL } from "@/lib/server";
+import { nameOf, preorderable, productHref, safeImage, slugOf } from "@/lib/shop";
 
 type Props = { params: Promise<{ id: string }> };
 const plain = (text = "") => text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -25,10 +26,11 @@ export default async function Page({ params }: Props) {
   const product = await getProduct(decodeURIComponent((await params).id));
   if (!product) notFound();
   const category = slugOf(product.category);
-  const [related, settings] = await Promise.all([category ? getProductPage(new URLSearchParams({ paginated: "true", limit: "5", category })) : null, getSettings()]);
+  const [related, settings, extras] = await Promise.all([category ? getProductPage(new URLSearchParams({ paginated: "true", limit: "5", category })) : null, getSettings(), getRelated(product.productId)]);
   const url = `${SITE_URL}${productHref(product)}`;
   const inStock = product.stock > 0 && product.isAvailable !== false;
-  const offer = { priceCurrency: "LKR", availability: `https://schema.org/${inStock ? "InStock" : "OutOfStock"}`, itemCondition: "https://schema.org/NewCondition", url };
+  const condition = { new: "NewCondition", open_box: "UsedCondition", refurbished: "RefurbishedCondition", used: "UsedCondition" }[product.condition || "new"];
+  const offer = { priceCurrency: "LKR", availability: `https://schema.org/${inStock ? "InStock" : preorderable(product) ? "PreOrder" : "OutOfStock"}`, itemCondition: `https://schema.org/${condition}`, url };
   const prices = (product.variants || []).map((variant) => variant.price);
 
   return (
@@ -43,9 +45,11 @@ export default async function Page({ params }: Props) {
       <div className="shell">
         <nav aria-label="Breadcrumb" className="mb-6 truncate text-sm text-subtle"><Link href="/products" className="hover:underline">Products</Link>{category && <> / <Link href={`/products?category=${category}`} className="hover:underline">{nameOf(product.category)}</Link></>} / <span aria-current="page">{product.name}</span></nav>
         <ProductDetail product={product} shipping={settings.shipping} />
+        <ProductExtras product={product} related={extras} />
         <Specifications specifications={product.specifications} />
         <ProductReviews productId={product._id} />
       </div>
+      <ProductSection title="Accessories" products={extras.accessories} />
       <ProductSection title="Related products" products={(related?.products || []).filter((item) => item._id !== product._id).slice(0, 4)} />
       <RecentlyViewed current={product} />
     </main>

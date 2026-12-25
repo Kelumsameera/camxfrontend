@@ -5,7 +5,7 @@ import { cache } from "react";
 import { apiUrl } from "./api";
 import { defaultContent } from "./content/defaults";
 import type { ContentKey, ContentOf, PageKey } from "./content/types";
-import type { CategoryNode, HomeReview, Product, Settings } from "./shop";
+import type { CategoryNode, HomeReview, Product, RelatedProducts, Settings } from "./shop";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://camx.lk").replace(/\/+$/, "");
 
@@ -44,6 +44,7 @@ export const getProductsById = async (ids: string[]): Promise<Product[]> => {
   const found = await read<Product[]>(`/api/products?ids=${ids.map(encodeURIComponent).join(",")}&limit=100`, []);
   return ids.flatMap((id) => found.find((product) => product.productId === id) || []);
 };
+export const getRelated = (id: string) => read<RelatedProducts>(`/api/products/${encodeURIComponent(id)}/related`, { accessories: [], boughtTogether: [], bundle: [] });
 export const getHome = () => read<HomeProducts>("/api/products/home", { featured: [], newArrivals: [], onSale: [], bestSellers: [], trending: [] });
 export const getHomeReviews = () => read<HomeReview[]>("/api/reviews/featured", [], 300);
 export const getFacets = () => read<Facets>("/api/products/facets", { brands: [], minPrice: 0, maxPrice: 0 });

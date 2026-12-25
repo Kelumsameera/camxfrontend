@@ -8,9 +8,11 @@ import toast from "react-hot-toast";
 import { Heart, Store, Truck, X } from "lucide-react";
 import { track } from "@/lib/analytics";
 import { addToCart, OPEN_CART, toBagItem, toggleWishlist, useWishlist } from "@/lib/bag";
-import { discountOf, formatPrice, isRemoteUnknown, safeImage, type Product, type Settings } from "@/lib/shop";
+import { conditionOf, discountOf, formatDay, formatPrice, isRemoteUnknown, preorderable, safeImage, warrantyOf, type Product, type Settings } from "@/lib/shop";
+import CompareButton from "./CompareButton";
 import QuantityPicker from "./QuantityPicker";
 import Stars from "./Stars";
+import StockAlert from "./StockAlert";
 
 export default function ProductDetail({ product, shipping }: { product: Product; shipping: Settings["shipping"] }) {
   const router = useRouter();
@@ -28,8 +30,11 @@ export default function ProductDetail({ product, shipping }: { product: Product;
 
   const { price, labelPrice, stock } = variant || product;
   const discount = discountOf(price, labelPrice);
-  const available = stock > 0 && product.isAvailable !== false;
-  const amount = Math.min(quantity, Math.max(1, stock));
+  const preorder = preorderable(product);
+  const available = preorder || (stock > 0 && product.isAvailable !== false);
+  const most = preorder ? product.preorder!.remaining : stock;
+  const amount = Math.min(quantity, Math.max(1, most));
+  const facts = [["Condition", conditionOf(product)], ["Warranty", [warrantyOf(product), product.warranty?.note].filter(Boolean).join(". ")]].filter(([, value]) => value);
   const image = images[Math.min(selected, images.length - 1)];
   const options = product.shippingOptions;
 
@@ -73,13 +78,17 @@ export default function ProductDetail({ product, shipping }: { product: Product;
           </fieldset>
         )}
 
-        <p role="status" className={`mt-6 text-sm font-medium ${available ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{!available ? "Out of stock" : stock <= 5 ? `Only ${stock} left` : "In stock"}</p>
+        <p role="status" className={`mt-6 text-sm font-medium ${available ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{!available ? "Out of stock" : preorder ? `Pre-order${product.preorder!.availableFrom ? `, expected ${formatDay(product.preorder!.availableFrom)}` : ""}` : stock <= 5 ? `Only ${stock} left` : "In stock"}</p>
+        {preorder && product.preorder!.note && <p className="mt-1 text-sm text-subtle">{product.preorder!.note}</p>}
         <div className="mt-4 flex flex-wrap gap-3">
-          {available && <QuantityPicker value={amount} max={stock} label={product.name} onChange={setQuantity} />}
-          <button type="button" disabled={!available} onClick={() => add(false)} className="btn btn-primary  flex-1">Add to cart</button>
+          {available && <QuantityPicker value={amount} max={most} label={product.name} onChange={setQuantity} />}
+          <button type="button" disabled={!available} onClick={() => add(false)} className="btn btn-primary flex-1">{preorder ? "Pre-order" : "Add to cart"}</button>
           <button type="button" aria-pressed={saved} aria-label={saved ? "Remove from wishlist" : "Save to wishlist"} onClick={() => toggleWishlist({ ...toBagItem(product), hasVariants: variants.length > 0 })} className="icon-btn border border-border"><Heart size={20} className={saved ? "fill-red-600 text-red-600" : ""} /></button>
         </div>
-        <button type="button" disabled={!available} onClick={() => add(true)} className="btn btn-outline mt-3  w-full">Buy now</button>
+        <button type="button" disabled={!available} onClick={() => add(true)} className="btn btn-outline mt-3 w-full">Buy now</button>
+        {!available && <StockAlert key={sku || "product"} productId={product.productId} variantSku={sku} />}
+        <div className="mt-3 flex flex-wrap gap-x-6"><CompareButton product={product} /><Link href={`/quote?product=${encodeURIComponent(product.productId)}${sku ? `&option=${encodeURIComponent(sku)}` : ""}`} className="link flex min-h-11 items-center text-sm">Price for a larger quantity</Link></div>
+        {facts.length > 0 && <dl className="mt-4 space-y-2 text-sm">{facts.map(([name, value]) => <div key={name} className="flex gap-3"><dt className="w-24 shrink-0 text-subtle">{name}</dt><dd>{value}</dd></div>)}</dl>}
 
         <ul className="mt-8 space-y-4 border-y border-border py-6 text-sm">
           <li className="flex gap-3"><Truck size={20} aria-hidden className="shrink-0" /><span><strong className="font-medium">{options?.freeDelivery ? "Free delivery on this product" : "Island-wide delivery"}</strong><span className="block text-subtle">{options?.deliveryDaysMin && options?.deliveryDaysMax ? `Usually ${options.deliveryDaysMin}–${options.deliveryDaysMax} days. ` : ""}{shipping?.freeThreshold ? `Free on orders over ${formatPrice(shipping.freeThreshold)}. ` : ""}<Link href="/shipping-policy" className="link">Delivery details</Link></span></span></li>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { Heart, ShoppingBag } from "lucide-react";
 import { addToCart, toBagItem, toggleWishlist, useWishlist } from "@/lib/bag";
-import { discountOf, formatPrice, isRemoteUnknown, nameOf, productHref, safeImage, type Product } from "@/lib/shop";
+import { discountOf, formatPrice, isRemoteUnknown, nameOf, preorderable, productHref, safeImage, type Product } from "@/lib/shop";
 import Stars from "./Stars";
 
 export default function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
@@ -13,7 +13,8 @@ export default function ProductCard({ product, priority = false }: { product: Pr
   const image = safeImage(product.images?.[0]);
   const discount = discountOf(product.price, product.labelPrice);
   const hasVariants = Boolean(product.variants?.length);
-  const available = product.stock > 0 && product.isAvailable !== false;
+  const preorder = preorderable(product);
+  const available = preorder || (product.stock > 0 && product.isAvailable !== false);
 
   return (
     <article className="group relative flex h-full flex-col">
@@ -21,6 +22,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <Image src={image} alt="" fill priority={priority} unoptimized={isRemoteUnknown(image)} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw" className={`object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03] ${available ? "" : "opacity-50"}`} />
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5 text-xs font-semibold">
           {!available && <span className="rounded-full bg-[#0b1220] px-2.5 py-1 text-white">Sold out</span>}
+          {preorder && <span className="rounded-full bg-[#0b1220] px-2.5 py-1 text-white">Pre-order</span>}
           {available && discount > 0 && <span className="rounded-full bg-red-600 px-2.5 py-1 text-white">Save {discount}%</span>}
         </div>
       </div>

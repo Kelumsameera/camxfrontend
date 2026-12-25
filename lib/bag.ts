@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { track } from "./analytics";
-import { safeImage, type Product, type Variant } from "./shop";
+import { preorderable, safeImage, type Product, type Variant } from "./shop";
 
 export type BagItem = { _id: string; productId?: string; variantSku?: string; variantName?: string; name: string; price: number; labelPrice?: number; image: string; stock?: number; brand?: string };
 export type CartItem = BagItem & { quantity: number };
@@ -47,7 +47,7 @@ export const cartLines = (items: CartItem[]) => items.map((item) => ({ productId
 
 export function toBagItem(product: Product, variant?: Variant): BagItem {
   const source = variant || product;
-  return { _id: product._id, productId: product.productId, name: product.name, price: source.price, labelPrice: source.labelPrice, image: safeImage(variant?.image || product.images?.[0]), stock: source.stock, brand: product.brand, ...(variant ? { variantSku: variant.sku, variantName: variant.name } : {}) };
+  return { _id: product._id, productId: product.productId, name: product.name, price: source.price, labelPrice: source.labelPrice, image: safeImage(variant?.image || product.images?.[0]), stock: preorderable(product) ? product.preorder!.remaining : source.stock, brand: product.brand, ...(variant ? { variantSku: variant.sku, variantName: variant.name } : {}) };
 }
 
 // Returns how many were added after respecting stock.

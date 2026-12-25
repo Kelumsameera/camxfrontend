@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
               "font-src 'self' data: https://fonts.gstatic.com; " +
               "img-src 'self' data: https: blob:; " +
               `connect-src 'self' https:${apiOrigin}${dev ? " http: ws:" : ""}; ` +
-              "frame-src 'self' https://www.google.com https://accounts.google.com/gsi/; " +
+              "frame-src 'self' https://www.google.com https://accounts.google.com/gsi/ https://www.youtube-nocookie.com; " +
               "object-src 'none'; " +
               "base-uri 'self'; " +
               "form-action 'self' https://sandbox.payhere.lk https://www.payhere.lk;",

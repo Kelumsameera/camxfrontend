@@ -26,9 +26,22 @@ export type Product = {
   seoTitle?: string;
   seoDescription?: string;
   updatedAt?: string;
+  attributes?: { name: string; value: string }[];
+  warranty?: { months: number | null; type: "" | "manufacturer" | "store"; note: string };
+  condition?: "" | "new" | "open_box" | "refurbished" | "used";
+  compatibility?: { item: string; status: "yes" | "no" | "unknown"; note: string }[];
+  videos?: string[];
+  documents?: { title: string; url: string }[];
+  accessories?: string[];
+  boughtTogether?: string[];
+  bundleItems?: { productId: string; variantSku?: string; quantity: number }[];
+  preorder?: { enabled: boolean; remaining: number; availableFrom?: string | null; note: string };
+  trackSerials?: boolean;
+  reorderLevel?: number;
   shippingOptions?: { priceMatch?: boolean; protectionPlan?: boolean; protectionFeePercentage?: number; freeDelivery?: boolean; deliveryDaysMin?: number; deliveryDaysMax?: number; pickupAvailable?: boolean; pickupTime?: string };
 };
 
+export type RelatedProducts = { accessories: Product[]; boughtTogether: Product[]; bundle: { quantity: number; product: Product }[] };
 export type CategoryNode = { _id: string; name: string; slug: string; description?: string; image?: string; isActive?: boolean; productCount: number; children: CategoryNode[] };
 
 export type Settings = {
@@ -43,6 +56,16 @@ export type Review = { _id: string; name: string; rating: number; title: string;
 
 export const DISTRICTS = ["Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Colombo", "Galle", "Gampaha", "Hambantota", "Jaffna", "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala", "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Nuwara Eliya", "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"];
 
+export const CONDITIONS = { new: "New", open_box: "Open box", refurbished: "Refurbished", used: "Used" } as const;
+export const conditionOf = (product: Product) => (product.condition ? CONDITIONS[product.condition] : "");
+export function warrantyOf({ warranty }: Product): string {
+  if (!warranty?.months) return "";
+  const length = warranty.months % 12 === 0 ? `${warranty.months / 12} year${warranty.months === 12 ? "" : "s"}` : `${warranty.months} month${warranty.months === 1 ? "" : "s"}`;
+  return `${length}${warranty.type ? ` ${warranty.type} warranty` : " warranty"}`;
+}
+// How many can be ordered now: what is in stock, or else the remaining pre-order places.
+export const preorderable = (product: Product) => Boolean(product.preorder?.enabled && product.preorder.remaining > 0 && !product.variants?.length && product.stock <= 0 && product.isAvailable !== false);
+export const formatDay = (value?: string | null) => (value ? new Date(value).toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "long", year: "numeric" }) : "");
 export const formatPrice = (value?: number) => `LKR ${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 export const whatsappHref = ({ whatsapp, whatsappMessage }: { whatsapp: string; whatsappMessage: string }) => `https://wa.me/${whatsapp.replace(/\D/g, "")}${whatsappMessage ? `?text=${encodeURIComponent(whatsappMessage)}` : ""}`;
 export const nameOf = (value: Named) => (typeof value === "string" ? value : value?.name || "");

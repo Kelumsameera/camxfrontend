@@ -13,6 +13,7 @@ import { sanitizeHtml } from "@/lib/sanitize";
 import { isRemoteUnknown, safeImage, type CategoryNode, type Product } from "@/lib/shop";
 import { specToHtml, textToHtml } from "@/lib/specImport";
 import { useApi } from "@/lib/useApi";
+import ProductExtrasForm, { extrasToSend, readExtras } from "./ProductExtrasForm";
 import { AdminPage, Check, Field, LoadState } from "./ui";
 
 export type AdminProduct = Product & { costPrice?: number; altName?: string[] };
@@ -42,6 +43,7 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
   const [form, setForm] = useState(() => read(product));
   const [images, setImages] = useState(product?.images || []);
   const [rows, setRows] = useState(() => readRows(product));
+  const [extras, setExtras] = useState(() => readExtras(product));
   const [imageUrl, setImageUrl] = useState("");
   const [pasted, setPasted] = useState("");
   const [busy, setBusy] = useState("");
@@ -83,7 +85,7 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
     const variantsChanged = JSON.stringify(rows) !== JSON.stringify(readRows(product));
     const data = {
       name: form.name, altName: list(form.altName), description: form.description, brand: form.brand || "No Brand", category: form.category, images, sku: form.sku.trim(), barcode: form.barcode.trim(), tags: list(form.tags),
-      seoTitle: form.seoTitle, seoDescription: form.seoDescription, isPublished: form.isPublished, isAvailable: form.isAvailable, isFeatured: form.isFeatured, specifications: { featureData: form.spec },
+      seoTitle: form.seoTitle, seoDescription: form.seoDescription, isPublished: form.isPublished, isAvailable: form.isAvailable, isFeatured: form.isFeatured, specifications: { featureData: form.spec }, ...extrasToSend(extras, product),
       ...(form.costPrice !== "" && { costPrice: Number(form.costPrice) }),
       ...(!rows.length && { price: Number(form.price), labelPrice: Number(form.labelPrice || form.price) }),
       // Unchanged stock is left out so an open form cannot undo sales made in the meantime.
@@ -136,7 +138,9 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
             <button type="button" onClick={() => setRows([...rows, { sku: "", name: "", price: form.price, labelPrice: "", stock: "0", image: "" }])} className="btn btn-outline mt-3">Add an option</button>
           </section>
 
-          <section className={panel}><h2 className={heading}>Specifications</h2>
+          <ProductExtrasForm value={extras} onChange={setExtras} category={form.category} product={product} />
+
+          <section className={panel}><h2 className={heading}>Full specification sheet</h2>
             <div className="flex flex-wrap items-center gap-3"><label className="btn btn-outline cursor-pointer focus-within:outline-2"><Upload size={16} aria-hidden />Import a file<input type="file" accept=".docx,.pdf,.txt,.md" onChange={addSpec} className="sr-only" /></label><span className="text-sm text-subtle">DOCX, PDF, TXT or MD</span></div>
             <details className="mt-4"><summary className="link cursor-pointer">Paste text instead</summary><textarea aria-label="Specification text" placeholder="One point per line" value={pasted} onChange={(event) => setPasted(event.target.value)} className="field mt-3" /><button type="button" disabled={!pasted.trim()} onClick={() => { set({ spec: textToHtml(pasted) }); setPasted(""); }} className="btn btn-outline mt-3">Use this text</button></details>
             {form.spec && <div className="mt-4"><div className="flex items-center justify-between"><h3 className="font-semibold">Preview</h3><button type="button" onClick={() => set({ spec: "" })} className="link min-h-10">Clear</button></div><div role="region" aria-label="Specification preview" tabIndex={0} className="prose prose-sm mt-2 max-h-96 max-w-none overflow-auto rounded-xl border border-border p-4 dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeHtml(form.spec) }} /></div>}

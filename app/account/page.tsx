@@ -42,7 +42,7 @@ export default function AccountPage() {
     <main className="page">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
         <h1 className="title">Hello, {profile.firstName}</h1>
-        <div className="mb-10 mt-6 flex flex-wrap gap-3"><Link href="/orders" className="btn btn-primary">My orders</Link><Link href="/account/security" className="btn btn-outline">Security</Link><Link href="/support" className="btn btn-outline">Support</Link><Link href="/wishlist" className="btn btn-outline">Wishlist</Link><button type="button" onClick={async () => { if (await signOut()) router.replace("/login"); else toast.error("Cannot reach the server, so you are still signed in. Try again."); }} className="btn btn-outline">Sign out</button></div>
+        <div className="mb-10 mt-6 flex flex-wrap gap-3"><Link href="/orders" className="btn btn-primary">My orders</Link><Link href="/account/quotes" className="btn btn-outline">Quotations</Link><Link href="/account/security" className="btn btn-outline">Security</Link><Link href="/support" className="btn btn-outline">Support</Link><Link href="/wishlist" className="btn btn-outline">Wishlist</Link><button type="button" onClick={async () => { if (await signOut()) router.replace("/login"); else toast.error("Cannot reach the server, so you are still signed in. Try again."); }} className="btn btn-outline">Sign out</button></div>
 
         <Section title="Email" text={profile.isEmailVerified ? "Verified" : "Not verified yet"}>
           <p>{profile.email}</p>

@@ -36,8 +36,8 @@ export default function Header({ categories, announcement }: { categories: Categ
   return (
     <>
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-full focus:bg-secondary focus:px-5 focus:py-3 focus:text-white">Skip to content</a>
-      {announcement.text && <p className="bg-[#0b1220] px-4 py-2.5 text-center text-sm text-white">{announcement.href ? <Link href={announcement.href} className="underline underline-offset-4">{announcement.text}</Link> : announcement.text}</p>}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-lg" onKeyDown={(event) => { if (event.key === "Escape") setShopOpen(false); }}>
+      {announcement.text && <p className="print:hidden bg-[#0b1220] px-4 py-2.5 text-center text-sm text-white">{announcement.href ? <Link href={announcement.href} className="underline underline-offset-4">{announcement.text}</Link> : announcement.text}</p>}
+      <header className="print:hidden sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-lg" onKeyDown={(event) => { if (event.key === "Escape") setShopOpen(false); }}>
         <div className="shell flex h-18 items-center gap-2 lg:gap-6">
           <button type="button" aria-label="Open menu" onClick={() => menu.current?.showModal()} className="icon-btn -ml-2 lg:hidden"><Menu size={22} /></button>
           <Link href="/" aria-label="CAMX.lk home" className="shrink-0"><Image src="/logo.png" alt="CAMX.lk" width={120} height={56} priority className="h-11 w-auto object-contain" /></Link>
