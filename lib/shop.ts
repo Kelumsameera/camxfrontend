@@ -52,6 +52,8 @@ export type Settings = {
   marketing: { ga4: string; googleAds: string; googleAdsPurchase: string; metaPixel: string; googleVerification: string; metaVerification: string };
 };
 
+export type Business = { legalName: string; registrationNumber: string; taxNumber: string; invoiceNote: string; alertEmail?: string; returnDays?: number };
+
 export type HomeReview = { _id: string; name: string; rating: number; title: string; comment: string; verified: boolean; productId?: { name: string; productId: string } };
 export type Review = { _id: string; name: string; rating: number; title: string; comment: string; createdAt: string; verified: boolean; helpful: number; adminReply?: string };
 

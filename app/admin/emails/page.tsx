@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import toast from "react-hot-toast";
 import { dateTime, send } from "@/lib/admin";
 import { useApi } from "@/lib/useApi";
 import { AdminPage, Badge, Check, DataTable, Field, LoadState, Modal, Pager, Tabs } from "../ui";
@@ -15,8 +16,12 @@ const MODE: Record<string, string> = { off: "Email sending is not configured. Me
 
 export default function EmailsPage() {
   const [tab, setTab] = useState<"log" | "templates">("log");
+  async function check() {
+    const result = await send<{ ok: boolean; message: string }>("post", "/api/emails/check", {}, "");
+    if (result) (result.ok ? toast.success : toast.error)(result.message, { duration: 8000 });
+  }
   return (
-    <AdminPage title="Emails" actions={<button type="button" onClick={() => send("post", "/api/emails/test", {}, "Test message queued to your address.")} className="btn btn-outline">Send me a test</button>}>
+    <AdminPage title="Emails" actions={<><button type="button" onClick={check} className="btn btn-outline">Check the mail server</button><button type="button" onClick={() => send("post", "/api/emails/test", {}, "Test message queued to your address.")} className="btn btn-outline">Send me a test</button></>}>
       <Tabs label="Section" value={tab} onChange={setTab} options={[{ value: "log", label: "Delivery log" }, { value: "templates", label: "Templates" }]} />
       {tab === "log" ? <DeliveryLog /> : <Templates />}
     </AdminPage>

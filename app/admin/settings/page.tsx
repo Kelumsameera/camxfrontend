@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { refreshStore, send } from "@/lib/admin";
-import { DISTRICTS, type Settings } from "@/lib/shop";
+import { DISTRICTS, type Business, type Settings } from "@/lib/shop";
 import { hasPermission, useUser } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { AdminPage, Field, LoadState } from "../ui";
@@ -49,7 +49,31 @@ function SettingsForm({ settings }: { settings: Settings }) {
   );
 }
 
+// Details for invoices and staff. Only administrators change them, and customers never load them.
+function BusinessForm({ initial }: { initial: Business }) {
+  const [form, setForm] = useState({ ...initial, alertEmail: initial.alertEmail || "", returnDays: String(initial.returnDays ?? 7) });
+  const [saving, setSaving] = useState(false);
+  const bind = (name: keyof typeof form, maxLength: number) => ({ value: form[name], maxLength, onChange: (event: { target: { value: string } }) => setForm({ ...form, [name]: event.target.value }), className: "field" });
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    await send("put", "/api/settings/business", { ...form, returnDays: Number(form.returnDays) }, "Business details saved.");
+    setSaving(false);
+  }
+  return (
+    <form onSubmit={submit} className="panel space-y-4 p-5"><h2 className="text-lg font-semibold">Business details</h2><p className="text-sm text-subtle">Printed on invoices. Empty fields are left out.</p>
+      <div className="grid gap-4 sm:grid-cols-2"><Field label="Registered business name"><input {...bind("legalName", 150)} /></Field><Field label="Business registration number"><input {...bind("registrationNumber", 60)} /></Field><Field label="Tax (VAT) number"><input {...bind("taxNumber", 60)} /></Field>
+        <Field label="Days a customer can ask for a return" hint="Counted from delivery. 0 switches online returns off."><input type="number" required min="0" max="365" step="1" {...bind("returnDays", 3)} /></Field>
+        <Field label="Alerts go to" hint="New orders to check, support, quotations and low stock."><input type="email" {...bind("alertEmail", 254)} /></Field></div>
+      <Field label="Text at the bottom of invoices"><textarea rows={3} {...bind("invoiceNote", 1000)} /></Field>
+      <button disabled={saving} className="btn btn-primary">{saving ? "Saving…" : "Save business details"}</button>
+    </form>
+  );
+}
+
 export default function SettingsPage() {
+  const admin = hasPermission(useUser(), "settings");
+  const business = useApi<Business>(admin ? "/api/settings/business" : "");
   const { data, loading, error, reload } = useApi<Settings>("/api/settings");
-  return <AdminPage title="Settings"><LoadState loading={loading} error={error} retry={reload} />{data && <SettingsForm settings={data} />}</AdminPage>;
+  return <AdminPage title="Settings"><LoadState loading={loading} error={error} retry={reload} />{data && <SettingsForm settings={data} />}{admin && business.data && <BusinessForm initial={business.data} />}</AdminPage>;
 }
