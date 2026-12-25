@@ -104,36 +104,36 @@ export default function CartPage() {
               {cartItems.map((item) => (
                 <div key={item._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-3xl bg-white dark:bg-card border border-neutral-200 dark:border-border shadow-sm transition-colors duration-300">
                   {/* METRIC INFO HEADER */}
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
                     <div className="relative w-20 h-20 bg-neutral-100 dark:bg-white rounded-2xl overflow-hidden p-2 shrink-0 border border-neutral-200 dark:border-neutral-100">
                       <Image src={item.image || "/placeholder.jpg"} alt={item.name} fill className="object-contain" />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h2 className="font-bold text-base text-neutral-900 dark:text-white line-clamp-1">{item.name}</h2>
                       <p className="text-xs text-neutral-500 dark:text-gray-400 mt-1">Unit: LKR {item.price.toLocaleString()}</p>
                     </div>
                   </div>
 
                   {/* INTERACTIVE CONTROLS */}
-                  <div className="flex items-center justify-between sm:justify-end gap-6 border-t sm:border-t-0 pt-3 sm:pt-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 flex-wrap border-t sm:border-t-0 pt-3 sm:pt-0">
                     {/* ACCUMULATION TOGGLE */}
                     <div className="flex items-center h-10 rounded-xl bg-neutral-100 dark:bg-background border border-neutral-200 dark:border-border overflow-hidden">
-                      <button onClick={() => updateQuantity(item._id, -1)} className="w-10 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:hover:text-white transition cursor-pointer">
+                      <button aria-label={`Decrease ${item.name} quantity`} onClick={() => updateQuantity(item._id, -1)} className="w-10 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:hover:text-white transition cursor-pointer">
                         <Minus size={12} />
                       </button>
                       <span className="w-8 text-center text-sm font-bold text-neutral-900 dark:text-white">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item._id, 1)} className="w-10 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:hover:text-white transition cursor-pointer">
+                      <button aria-label={`Increase ${item.name} quantity`} onClick={() => updateQuantity(item._id, 1)} className="w-10 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:hover:text-white transition cursor-pointer">
                         <Plus size={12} />
                       </button>
                     </div>
 
                     {/* VALUATION FIELD - Updated to min-w-25 for Tailwind v4 compatibility */}
-                    <div className="text-right min-w-25">
+                    <div className="min-w-0 flex-1 text-right sm:flex-none">
                       <p className="text-base font-black text-secondary">LKR {(item.price * item.quantity).toLocaleString()}</p>
                     </div>
 
                     {/* DISCARD NODE ACTION */}
-                    <button onClick={() => removeItem(item._id)} className="text-neutral-400 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer">
+                    <button aria-label={`Remove ${item.name}`} onClick={() => removeItem(item._id)} className="text-neutral-400 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer">
                       <Trash2 size={16} />
                     </button>
                   </div>

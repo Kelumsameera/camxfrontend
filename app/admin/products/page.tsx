@@ -6,6 +6,7 @@ import Image from "next/image";
 import mammoth from "mammoth";
 import { useEffect, useState, useCallback, type ChangeEvent } from "react";
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import toast from "react-hot-toast";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { normalizeApiBase } from "@/lib/api";
@@ -129,7 +130,7 @@ export default function AdminProductsPage() {
       setLoading(true);
       const token = localStorage.getItem("CAMX_TOKEN");
 
-      const res = await axios.get(`${API}/api/products`, {
+      const res = await getCollection<Product>(`${API}/api/products`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -477,7 +478,7 @@ export default function AdminProductsPage() {
                 <input type="file" multiple accept="image/*" onChange={handleFileChange} className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-neutral-100 file:text-neutral-700 dark:file:bg-neutral-800 dark:file:text-white cursor-pointer" />
 
                 {imagePreviews.length > 0 && (
-                  <div className="grid grid-cols-4 gap-4 mt-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
                     {imagePreviews.map((url, i) => (
                       <div key={i} className="relative aspect-square rounded-xl overflow-hidden border border-border">
                         <Image src={url} alt="preview" fill unoptimized loading="eager" sizes="200px" className="object-cover" />
@@ -529,7 +530,7 @@ export default function AdminProductsPage() {
       ) : products.length === 0 ? (
         <div className="py-20 text-center text-muted-foreground">No products found.</div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
           {products.map((product) => (
             <div key={product.productId || product._id} className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card hover:shadow-md transition-shadow">
               <div>

@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getCollection } from "@/lib/collections";
 
 import { useEffect, useState } from "react";
 
@@ -76,7 +76,7 @@ export default function OrdersPage() {
           return;
         }
 
-        const response = await axios.get(`${API}/api/orders`, {
+        const response = await getCollection<OrderType>(`${API}/api/orders`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Search, ShieldCheck, ShieldX } from "lucide-react";
@@ -53,7 +54,7 @@ export default function AdminUsersPage() {
     try {
       const token = localStorage.getItem("CAMX_TOKEN");
 
-      const response = await axios.get(`${API}/api/users/all`, {
+      const response = await getCollection<User>(`${API}/api/users/all`, {
         signal,
         headers: {
           Authorization: `Bearer ${token}`,

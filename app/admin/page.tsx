@@ -20,9 +20,9 @@ type QuickStat = {
 
 type RecentOrder = {
   orderId: string;
-  customerName: string;
-  totalPrice: number;
-  orderStatus: string;
+  name: string;
+  total: number;
+  status: string;
   createdAt: string;
 };
 
@@ -67,16 +67,8 @@ export default function AdminPage() {
           Authorization: `Bearer ${token}`,
         };
 
-        const [compRes, usersRes, productsRes, ordersRes] = await Promise.allSettled([
+        const [compRes, ordersRes] = await Promise.allSettled([
           axios.get(apiUrl("/api/orders/analytics/comprehensive", API), {
-            headers,
-          }),
-
-          axios.get(apiUrl("/api/users/all", API), {
-            headers,
-          }),
-
-          axios.get(apiUrl("/api/products", API), {
             headers,
           }),
 
@@ -92,22 +84,8 @@ export default function AdminPage() {
             ...prev,
             revenue: d.overall?.totalRevenue || 0,
             orders: d.overall?.totalOrders || 0,
-          }));
-        }
-
-        if (usersRes.status === "fulfilled") {
-          setStats((prev) => ({
-            ...prev,
-            customers: usersRes.value.data?.length || 0,
-          }));
-        }
-
-        if (productsRes.status === "fulfilled") {
-          const list = productsRes.value.data?.products || productsRes.value.data || [];
-
-          setStats((prev) => ({
-            ...prev,
-            products: list.length,
+            customers: d.totalCustomers || 0,
+            products: d.totalProducts || 0,
           }));
         }
 
@@ -370,7 +348,7 @@ export default function AdminPage() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-bold text-neutral-800 dark:text-white">{order.customerName || "Customer"}</p>
+                      <p className="truncate text-[12px] font-bold text-neutral-800 dark:text-white">{order.name || "Customer"}</p>
 
                       <div className="flex items-center gap-1.5">
                         <Clock size={9} className="text-neutral-400" />
@@ -385,9 +363,9 @@ export default function AdminPage() {
                     </div>
 
                     <div className="flex flex-col items-end gap-1">
-                      <span className="text-[12px] font-black text-neutral-900 dark:text-white">Rs {order.totalPrice?.toLocaleString()}</span>
+                      <span className="text-[12px] font-black text-neutral-900 dark:text-white">Rs {order.total?.toLocaleString()}</span>
 
-                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${STATUS_STYLE[order.orderStatus] || "bg-neutral-100 text-neutral-500"}`}>{order.orderStatus}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${STATUS_STYLE[order.status?.toUpperCase()] || "bg-neutral-100 text-neutral-500"}`}>{order.status}</span>
                     </div>
                   </motion.div>
                 ))

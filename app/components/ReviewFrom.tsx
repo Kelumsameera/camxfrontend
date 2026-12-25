@@ -25,7 +25,7 @@ interface Props {
   productId: string;
 }
 
-import { normalizeApiBase } from "@/lib/api";
+import { normalizeApiBase, buildApiHeaders } from "@/lib/api";
 
 const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
@@ -90,7 +90,7 @@ export default function Reviews({ productId }: Props) {
         title,
         comment,
         rating,
-      });
+      }, { headers: buildApiHeaders() });
 
       // RESET
       setName("");
@@ -113,7 +113,7 @@ export default function Reviews({ productId }: Props) {
 
   async function voteReview(reviewId: string, type: "helpful" | "notHelpful") {
     try {
-      await axios.patch(`${API}/api/reviews/vote/${reviewId}`, { type });
+      const response = await axios.patch(`${API}/api/reviews/vote/${reviewId}`, { type }, { headers: buildApiHeaders() });
 
       setReviews((prev) =>
         prev.map((review) =>
@@ -121,9 +121,9 @@ export default function Reviews({ productId }: Props) {
             ? {
                 ...review,
 
-                helpful: type === "helpful" ? review.helpful + 1 : review.helpful,
+                helpful: response.data.review.helpful,
 
-                notHelpful: type === "notHelpful" ? review.notHelpful + 1 : review.notHelpful,
+                notHelpful: response.data.review.notHelpful,
               }
             : review,
         ),

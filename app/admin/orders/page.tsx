@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
@@ -9,6 +10,7 @@ import { Search, Download, RefreshCw, Package, DollarSign, Clock, CalendarCheck,
 import ViewOrderInfo from "@/app/components/ViewOrderInfo";
 
 import { normalizeApiBase } from "@/lib/api";
+import type { BankTransferOrder } from "@/app/components/BankTransferVerification";
 
 const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
@@ -27,7 +29,7 @@ type OrderItem = {
   image?: string;
 };
 
-type Order = {
+type Order = BankTransferOrder & {
   _id: string;
   orderId: string;
   name?: string;
@@ -48,7 +50,7 @@ type Order = {
   items: OrderItem[];
 };
 
-const STATUS_OPTIONS = ["pending", "paid", "processing", "shipped", "delivered", "cancelled"];
+const STATUS_OPTIONS = ["pending", "paid", "fulfilled", "COMPLETED", "cancelled"];
 
 // Status → { badge classes, dot color } — dot color is set inline so it
 // works regardless of dark/light mode without a second lookup table.
@@ -120,7 +122,7 @@ function StatusSelect({ order, disabled, onChange }: { order: Order; disabled: b
       <select value={order.status} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="cursor-pointer appearance-none bg-transparent pr-1 outline-none disabled:cursor-not-allowed">
         {/* Keep the order's current status selectable even if it's not one
             of the standard options (e.g. legacy "COD"). */}
-        {!STATUS_OPTIONS.includes(order.status?.toLowerCase()) && (
+        {!STATUS_OPTIONS.includes(order.status) && (
           <option value={order.status} className="bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white">
             {order.status}
           </option>
@@ -164,7 +166,7 @@ export default function AdminOrdersPage() {
     async (signal?: AbortSignal, silent = false) => {
       try {
         if (silent) setRefreshing(true);
-        const response = await axios.get(`${API}/api/orders`, {
+        const response = await getCollection<Order>(`${API}/api/orders`, {
           signal,
           headers: authHeaders(),
         });
@@ -206,7 +208,7 @@ export default function AdminOrdersPage() {
     } catch (error) {
       console.error(error);
       setOrders((prev) => prev.map((o) => (o._id === order._id ? { ...o, status: previousStatus } : o)));
-      toast.error("Failed to update order status.");
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Failed to update order status." : "Failed to update order status.");
     } finally {
       setUpdatingId(null);
     }
@@ -249,7 +251,7 @@ export default function AdminOrdersPage() {
   // =========================
   const stats = useMemo(() => {
     const totalOrders = orders.length;
-    const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const totalRevenue = orders.reduce((sum, o) => sum + (o.paymentStatus === "Paid" && o.status !== "cancelled" ? o.total || 0 : 0), 0);
     const pendingCount = orders.filter((o) => o.status?.toLowerCase() === "pending").length;
 
     const today = new Date();
@@ -318,7 +320,7 @@ export default function AdminOrdersPage() {
         {/* STAT CARDS */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard label="Total Orders" value={stats.totalOrders.toLocaleString()} icon={<Package size={17} />} accent="#3b82f6" />
-          <StatCard label="Total Revenue" value={`LKR ${stats.totalRevenue.toLocaleString()}`} icon={<DollarSign size={17} />} accent="#22c55e" />
+          <StatCard label="Paid Revenue" value={`LKR ${stats.totalRevenue.toLocaleString()}`} icon={<DollarSign size={17} />} accent="#22c55e" />
           <StatCard label="Pending Orders" value={stats.pendingCount.toLocaleString()} icon={<Clock size={17} />} accent="#f59e0b" />
           <StatCard label="Today's Orders" value={stats.todayCount.toLocaleString()} icon={<CalendarCheck size={17} />} accent="#a855f7" />
         </div>

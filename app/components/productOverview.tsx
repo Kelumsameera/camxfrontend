@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,7 @@ import Specifications from "./Specifications";
 import ShippingInfo from "./ShippingInfo";
 import ProductDescriptionSection from "./ProductDescriptionSection";
 
-import { normalizeApiBase } from "@/lib/api";
+import { normalizeApiBase, buildApiHeaders } from "@/lib/api";
 
 const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
@@ -194,8 +195,8 @@ export default function ProductOverview({ id }: Props) {
         }
 
         // RELATED PRODUCTS
-        const { data: allProducts } = await axios.get(`${API}/api/products`);
-        const productArray = allProducts.products || allProducts || [];
+        const { data: allProducts } = await getCollection<Product>(`${API}/api/products`);
+        const productArray = allProducts;
         const currentCategoryName = displayName(current.category);
 
         const filtered = productArray.filter((item: Product) => item._id !== current._id && displayName(item.category) === currentCategoryName).slice(0, 4);
@@ -249,7 +250,7 @@ export default function ProductOverview({ id }: Props) {
         title: reviewData.title,
         comment: reviewData.body,
         rating: reviewData.rating,
-      });
+      }, { headers: buildApiHeaders() });
 
       const savedReview = response.data.review;
 
@@ -280,12 +281,13 @@ export default function ProductOverview({ id }: Props) {
   // VOTE REVIEW HELPFUL
   // ======================================
 
-  const handleVoteHelpful = (reviewId: string) => {
-    setReviews((prev) => prev.map((r) => (r._id === reviewId ? { ...r, helpful: (r.helpful || 0) + 1 } : r)));
-
-    axios.patch(`${API}/api/reviews/vote/${reviewId}`, { type: "helpful" }).catch((error) => {
-      console.log("Helpful vote error:", error);
-    });
+  const handleVoteHelpful = async (reviewId: string) => {
+    try {
+      const response = await axios.patch(`${API}/api/reviews/vote/${reviewId}`, { type: "helpful" }, { headers: buildApiHeaders() });
+      setReviews(previous => previous.map(review => review._id === reviewId ? { ...review, helpful: response.data.review.helpful } : review));
+    } catch (error) {
+      alert(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to record vote." : "Unable to record vote.");
+    }
   };
 
   // ======================================

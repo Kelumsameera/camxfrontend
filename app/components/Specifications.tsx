@@ -24,7 +24,8 @@ export default function Specifications({ specifications }: Props) {
 
   try {
     if (featureSource && !isHtml) {
-      features = JSON.parse(featureSource);
+      const parsed = JSON.parse(featureSource);
+      if (Array.isArray(parsed)) features = parsed.filter((feature): feature is Feature => Boolean(feature) && typeof feature.title === "string" && typeof feature.value === "string");
     }
   } catch (error) {
     console.warn("Failed to parse specification payload:", error);

@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Tags, User, Calculator, CheckCircle, Printer, Banknote, RefreshCw, X, Package, ChevronRight } from "lucide-react";
+import { Search, ShoppingCart, Plus, Minus, Trash2, Tags, User, Calculator, CheckCircle, Printer, Banknote, RefreshCw, X, Package, ChevronRight } from "lucide-react";
 
 import POSReceipt from "./POSReceipt";
+import { normalizeApiBase, buildApiHeaders } from "@/lib/api";
+import { checkoutHeaders, clearCheckoutAttempt } from "@/lib/checkout";
 
-const rawAPI = process.env.NEXT_PUBLIC_API_BASE || "";
-const API = rawAPI.endsWith("/") ? rawAPI.slice(0, -1) : rawAPI;
+const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -22,9 +24,12 @@ type Product = {
   name: string;
   price: number;
   stock: number;
+  isAvailable?: boolean;
   images: string[];
   category: string | PopulatedCategory | null;
 };
+
+type PaidOrder = { orderId: string; subtotal: number; discountGiven: number; discountPercent: number; total: number; customerName: string; customerPhone: string; paymentMethod: string; items: { productId: string; name: string; unitPrice: number; quantity: number }[] };
 
 type CartItem = Product & { cartQuantity: number };
 
@@ -61,9 +66,11 @@ export default function AdminPOSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  const [paidOrder, setPaidOrder] = useState<PaidOrder | null>(null);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [discountPercent, setDiscountPercent] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "ONLINE">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH">("CASH");
+  const submitting = useRef(false);
   const [customerName, setCustomerName] = useState("Shop Customer");
   const [customerPhone, setCustomerPhone] = useState("");
   // Mobile only: which panel is active, since products + cart can't both
@@ -76,9 +83,9 @@ export default function AdminPOSPage() {
     const fetch = async () => {
       try {
         setLoading(true);
-        const res = await axios.get(`${API}/api/products`);
-        const list = Array.isArray(res.data) ? res.data : res.data.products || [];
-        setProducts(list.filter((p: Product) => p.stock > 0));
+        const res = await getCollection<Product>(`${API}/api/products`, { headers: buildApiHeaders() });
+        const list = res.data;
+        setProducts(list.filter((p: Product) => p.stock > 0 && p.isAvailable !== false));
       } catch {
         toast.error("Failed to load products.");
       } finally {
@@ -105,7 +112,7 @@ export default function AdminPOSPage() {
 
   const subTotal = cart.reduce((s, i) => s + i.price * i.cartQuantity, 0);
   const totalItems = cart.reduce((s, i) => s + i.cartQuantity, 0);
-  const discountAmount = subTotal * (discountPercent / 100);
+  const discountAmount = Math.round(Math.round(subTotal * 100) * discountPercent / 100) / 100;
   const grandTotal = subTotal - discountAmount;
 
   // CART OPS
@@ -146,51 +153,56 @@ export default function AdminPOSPage() {
   };
 
   const resetPOS = () => {
+    submitting.current = false;
+    clearCheckoutAttempt("pos");
     setCart([]);
     setDiscountPercent(0);
     setCustomerName("Walk-in Customer");
     setCustomerPhone("");
     setOrderSuccess(false);
     setLastOrderId(null);
+    setPaidOrder(null);
     setMobileView("products");
   };
 
   // CHECKOUT
   const handleCheckout = async () => {
+    if (submitting.current || orderSuccess) return;
     if (cart.length === 0) return toast.error("Cart is empty!");
+    submitting.current = true;
+    let completed = false;
 
     try {
       setIsProcessing(true);
-      const token = localStorage.getItem("CAMX_TOKEN");
-
-      const res = await axios.post(
-        `${API}/api/orders/checkout`,
-        {
+      const payload = {
           items: cart.map((i) => ({
             productId: i.productId, // Backend එකට අනුව මේක i._id වෙන්නත් පුළුවන්
             _id: i._id, // ආරක්ෂාවට _id එකත් යවනවා
             quantity: i.cartQuantity,
             price: i.price,
           })),
-          totalPrice: grandTotal,
+          expectedTotal: grandTotal,
           paymentMethod,
           orderStatus: "COMPLETED",
           customerName,
           customerPhone,
-          discountGiven: discountAmount,
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+          discountPercent,
+        };
+      const res = await axios.post(`${API}/api/orders/pos/checkout`, payload, { headers: await checkoutHeaders("pos", payload) });
+      clearCheckoutAttempt("pos");
 
       toast.success("Payment successful!");
-      setLastOrderId(res.data.order?.orderId || `POS-${Date.now()}`);
+      setPaidOrder(res.data.order);
+      setLastOrderId(res.data.order.orderId);
       setOrderSuccess(true);
+      completed = true;
     } catch (error: unknown) {
       const axiosError = error as { response?: { data?: { message?: string } }; message?: string };
       console.error("Checkout Error:", axiosError.response?.data || axiosError.message);
       const errorMsg = axiosError.response?.data?.message || "Checkout failed. Check console!";
       toast.error(`Error: ${errorMsg}`);
     } finally {
+      if (!completed) submitting.current = false;
       setIsProcessing(false);
     }
   };
@@ -200,7 +212,7 @@ export default function AdminPOSPage() {
     <>
       {/* 🖨️ PRINT ONLY SECTION */}
       <div className="hidden print:block print:bg-white print:absolute print:inset-0 print:z-9999">
-        <POSReceipt cart={cart} subTotal={subTotal} discountAmount={discountAmount} grandTotal={grandTotal} customerName={customerName} customerPhone={customerPhone} paymentMethod={paymentMethod} orderId={lastOrderId} discountPercent={discountPercent} />
+        {paidOrder && <POSReceipt cart={paidOrder.items.map(item => ({ productId: item.productId, name: item.name, price: item.unitPrice, cartQuantity: item.quantity }))} subTotal={paidOrder.subtotal} discountAmount={paidOrder.discountGiven} grandTotal={paidOrder.total} customerName={paidOrder.customerName} customerPhone={paidOrder.customerPhone} paymentMethod={paidOrder.paymentMethod} orderId={paidOrder.orderId} discountPercent={paidOrder.discountPercent} />}
       </div>
 
       {/* 💻 MAIN SCREEN SECTION */}
@@ -208,7 +220,7 @@ export default function AdminPOSPage() {
           mobileView, switched by the tab bar below. Desktop (lg+): both
           panels sit side-by-side (flex-row) and are always visible, same
           as before. */}
-      <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-neutral-50 font-sans dark:bg-background print:hidden lg:flex-row">
+      <div className="flex h-[calc(100dvh-4rem)] lg:h-dvh flex-col overflow-hidden bg-neutral-50 font-sans dark:bg-background print:hidden lg:flex-row">
         {/* MOBILE TAB SWITCHER (hidden on lg+) */}
         <div className="flex shrink-0 border-b border-neutral-200 bg-white dark:border-border dark:bg-card lg:hidden">
           <button onClick={() => setMobileView("products")} className={`flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition ${mobileView === "products" ? "border-b-2 border-secondary text-secondary" : "text-neutral-400"}`}>
@@ -268,7 +280,7 @@ export default function AdminPOSPage() {
           {/* PRODUCT GRID */}
           <div className="flex-1 overflow-y-auto p-4 pb-24 sm:p-5 lg:pb-5">
             {loading ? (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 10 }).map((_, i) => (
                   <SkeletonCard key={i} />
                 ))}
@@ -280,7 +292,7 @@ export default function AdminPOSPage() {
                 <p className="text-sm opacity-70">Try a different search or category.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {filteredProducts.map((product) => {
                   const inCart = cart.find((i) => i.productId === product.productId);
                   return (
@@ -446,9 +458,9 @@ export default function AdminPOSPage() {
               <div className="flex-1">
                 <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-neutral-400">Payment</label>
                 <div className="flex overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 dark:border-border dark:bg-neutral-900">
-                  {(["CASH", "CARD"] as const).map((m) => (
+                  {(["CASH"] as const).map((m) => (
                     <button key={m} onClick={() => setPaymentMethod(m)} className={`flex flex-1 items-center justify-center gap-1.5 py-2 text-[11px] font-bold transition ${paymentMethod === m ? "bg-secondary text-white" : "text-neutral-500 hover:text-neutral-700"}`}>
-                      {m === "CASH" ? <Banknote size={13} /> : <CreditCard size={13} />}
+                      <Banknote size={13} />
                       {m}
                     </button>
                   ))}
@@ -460,7 +472,7 @@ export default function AdminPOSPage() {
                   <Calculator size={10} />
                   Discount %
                 </label>
-                <input type="number" min={0} max={100} value={discountPercent} onChange={(e) => setDiscountPercent(Number(e.target.value))} className="h-9 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-center text-sm font-black outline-none transition focus:border-secondary dark:border-border dark:bg-neutral-900" />
+                <input type="number" min={0} max={100} step="0.01" value={discountPercent} onChange={(e) => setDiscountPercent(Number(e.target.value))} className="h-9 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-center text-sm font-black outline-none transition focus:border-secondary dark:border-border dark:bg-neutral-900" />
               </div>
             </div>
 

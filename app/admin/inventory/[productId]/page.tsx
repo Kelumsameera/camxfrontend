@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 
 import { normalizeApiBase } from "@/lib/api";
 
@@ -48,7 +49,7 @@ export default function ProductEditPage() {
       try {
         const token = localStorage.getItem("CAMX_TOKEN");
 
-        const res = await axios.get(`${API}/api/products`, {
+        const res = await getCollection<Product>(`${API}/api/products`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

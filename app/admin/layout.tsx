@@ -162,7 +162,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="lg:hidden fixed top-0 left-0 w-full h-16 bg-white/90 dark:bg-card/90 backdrop-blur-xl border-b border-border flex items-center justify-between px-5 z-50">
         <span className="font-black tracking-wider text-secondary text-sm">CAMX ADMIN</span>
 
-        <button onClick={() => setIsOpen(!isOpen)} className="w-10 h-10 rounded-xl border border-border bg-neutral-50 dark:bg-background flex items-center justify-center">
+        <button onClick={() => setIsOpen(!isOpen)} aria-label={isOpen ? "Close navigation" : "Open navigation"} aria-expanded={isOpen} aria-controls="admin-navigation" className="w-10 h-10 rounded-xl border border-border bg-neutral-50 dark:bg-background flex items-center justify-center">
           {isOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
@@ -171,7 +171,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* SIDEBAR */}
       {/* ====================================== */}
 
-      <aside className={`fixed top-0 left-0 z-40 w-72 h-screen bg-white dark:bg-card border-r border-border flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside id="admin-navigation" className={`fixed top-0 left-0 z-40 w-72 max-w-[calc(100vw-2rem)] lg:max-w-none h-dvh bg-white dark:bg-card border-r border-border flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
         {/* CONTENT */}
         <div className="flex flex-col h-full overflow-y-auto">
           {/* LOGO */}

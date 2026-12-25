@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import { Search, Plus, Package, AlertTriangle, TrendingUp, TrendingDown, RefreshCw, ChevronUp, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -126,7 +126,7 @@ export default function InventoryPage() {
   const loadProducts = useCallback(async () => {
     try {
       const token = localStorage.getItem("CAMX_TOKEN");
-      const res = await axios.get(`${API}/api/products`, {
+      const res = await getCollection<Product>(`${API}/api/products`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setProducts(res.data || []);

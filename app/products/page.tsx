@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import { getCollection } from "@/lib/collections";
 import { Search, X, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -118,7 +119,7 @@ export default function ProductsPage() {
         setLoading(true);
 
         // 1. Categories සහ Products parallel fetch කිරීම
-        const [productsResult, categoriesResult] = await Promise.allSettled([axios.get(`${API}/api/products`), axios.get(`${API}/api/categories/tree`)]);
+        const [productsResult, categoriesResult] = await Promise.allSettled([getCollection<CatalogProduct>(`${API}/api/products`), axios.get(`${API}/api/categories/tree`)]);
 
         let catMap = new Map<string, string>();
         if (categoriesResult.status === "fulfilled" && Array.isArray(categoriesResult.value.data)) {
@@ -129,7 +130,7 @@ export default function ProductsPage() {
         let fetchedProducts: CatalogProduct[] = [];
         if (productsResult.status === "fulfilled") {
           const resData = productsResult.value.data;
-          fetchedProducts = resData.products || resData || [];
+          fetchedProducts = resData;
         }
 
         // Calculate dynamic maximum price
@@ -378,7 +379,7 @@ export default function ProductsPage() {
 
             {/* PRODUCTS GRID */}
             {loading ? (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
                 {Array.from({ length: 10 }).map((_, i) => (
                   <SkeletonCard key={i} />
                 ))}
@@ -393,7 +394,7 @@ export default function ProductsPage() {
                 </button>
               </motion.div>
             ) : (
-              <motion.div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+              <motion.div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
                 <AnimatePresence initial={false} mode="popLayout">
                   {filteredProducts.map((product) => (
                     <motion.div key={product._id || product.productId || product.name} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.2 }}>

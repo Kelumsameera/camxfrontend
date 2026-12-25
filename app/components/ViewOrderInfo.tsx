@@ -13,6 +13,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, User, Mail, Phone, Home, ClipboardList, ShoppingBag, Calendar, FileText, CreditCard, Eye } from "lucide-react";
 
 import { normalizeApiBase } from "@/lib/api";
+import CashCollection from "./CashCollection";
+import BankTransferVerification, { type BankTransferOrder } from "./BankTransferVerification";
 
 const API = normalizeApiBase(process.env.NEXT_PUBLIC_API_BASE);
 
@@ -32,7 +34,7 @@ type OrderItem = {
   image?: string;
 };
 
-type Order = {
+type Order = BankTransferOrder & {
   orderId: string;
 
   name?: string;
@@ -55,6 +57,7 @@ type Order = {
 
   total: number;
 
+  paymentAudit?: { actorEmail: string; reason: string; verifiedAmount: number; at: string }[];
   createdAt: string;
 
   items: OrderItem[];
@@ -66,9 +69,9 @@ type Props = {
 
 const STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
-  { value: "processing", label: "Processing" },
+  { value: "fulfilled", label: "Fulfilled" },
   { value: "paid", label: "Paid" },
-  { value: "completed", label: "Completed" },
+  { value: "COMPLETED", label: "Completed" },
   { value: "cancelled", label: "Cancelled" },
 ];
 
@@ -178,7 +181,7 @@ export default function ViewOrderInfo({ order }: Props) {
 
       window.location.reload();
     } catch (error) {
-      toast.error("Failed to update order");
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Failed to update order" : "Failed to update order");
 
       console.error(error);
     } finally {
@@ -314,6 +317,8 @@ export default function ViewOrderInfo({ order }: Props) {
                 </div>
 
                 {/* ADDRESS */}
+                <BankTransferVerification order={order} />
+                <CashCollection order={order} />
                 <div className="rounded-3xl border border-border bg-neutral-50 p-6 dark:bg-white/5">
                   <h3 className="mb-4 flex items-center gap-3 text-lg font-black">
                     <Home size={20} />

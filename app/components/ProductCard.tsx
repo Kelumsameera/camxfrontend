@@ -294,9 +294,9 @@ export default function ProductCard({ product }: Props) {
         </div>
 
         {/* PRICE */}
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-[13px] font-black text-secondary">Rs {product.price.toLocaleString()}</span>
-          {product.labelPrice && product.labelPrice > product.price && <span className="text-[10px] text-neutral-400 line-through">Rs {product.labelPrice.toLocaleString()}</span>}
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+          <span className="whitespace-nowrap text-[13px] font-black text-secondary">Rs {product.price.toLocaleString()}</span>
+          {product.labelPrice && product.labelPrice > product.price && <span className="whitespace-nowrap text-[10px] text-neutral-400 line-through">Rs {product.labelPrice.toLocaleString()}</span>}
         </div>
 
         {/* STOCK */}
@@ -323,7 +323,7 @@ export default function ProductCard({ product }: Props) {
         <div className="flex-1" />
 
         {/* BUTTON */}
-        <motion.button type="button" onClick={handleAddToCart} disabled={!inStock} whileTap={{ scale: 0.97 }} className={`relative mt-2 flex h-8 w-full items-center justify-center gap-1.5 overflow-hidden rounded-md text-[11px] font-bold text-white transition-all duration-300 ${inStock ? "bg-secondary hover:opacity-90" : "cursor-not-allowed bg-neutral-300 dark:bg-neutral-700"}`}>
+        <motion.button type="button" onClick={handleAddToCart} disabled={!inStock} whileTap={{ scale: 0.97 }} className={`relative mt-2 flex min-h-10 w-full items-center justify-center gap-1.5 overflow-hidden rounded-md text-[11px] font-bold text-white transition-all duration-300 ${inStock ? "bg-secondary hover:opacity-90" : "cursor-not-allowed bg-neutral-300 dark:bg-neutral-700"}`}>
           <AnimatePresence mode="wait">
             {cartAdded ? (
               <motion.span key="done" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} className="flex items-center gap-1">

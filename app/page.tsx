@@ -31,7 +31,7 @@ export default function HomePage() {
   useEffect(() => {
     async function fetchProducts() {
       try {
-        const response = await axios.get(`${API}/products`);
+        const response = await axios.get(`${API}/api/products`);
         setProducts(response.data);
       } catch (error) {
         console.log("Product fetch error:", error);

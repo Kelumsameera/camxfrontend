@@ -19,6 +19,7 @@ type Analytics = {
   totalProducts: number;
   dailyOrders: number;
   dailyRevenue: number;
+  growthData: { month: string; revenue: number }[];
   bestSellers: { name: string; totalSold: number; revenue: number }[];
   categoryDistribution: { name: string; count: number }[];
 };
@@ -42,13 +43,13 @@ function ChartTooltip({ active, payload, label, prefix = "" }: { active?: boolea
 // ── Stat Card ──────────────────────────────────────────────────
 function StatCard({ title, value, icon, accent, index }: { title: string; value: string; icon: React.ReactNode; accent: string; index: number }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-border dark:bg-card">
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-border dark:bg-card">
       {/* BG GLOW */}
       <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100" style={{ background: accent }} />
 
-      <div className="relative flex items-start justify-between">
-        <p className="text-xs font-semibold text-neutral-400">{title}</p>
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110" style={{ background: `${accent}20` }}>
+      <div className="relative flex items-start justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs font-semibold text-neutral-400">{title}</p>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110" style={{ background: `${accent}20` }}>
           <span style={{ color: accent }}>{icon}</span>
         </div>
       </div>
@@ -59,10 +60,10 @@ function StatCard({ title, value, icon, accent, index }: { title: string; value:
 }
 
 // ── Chart Wrapper ──────────────────────────────────────────────
-function ChartCard({ title, badge, children, delay = 0 }: { title: React.ReactNode; badge?: React.ReactNode; children: React.ReactNode; delay?: number }) {
+function ChartCard({ title, badge, children, delay = 0, className = "" }: { title: React.ReactNode; badge?: React.ReactNode; children: React.ReactNode; delay?: number; className?: string }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] }} className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-6 dark:border-border dark:bg-card">
-      <div className="mb-6 flex items-center justify-between">
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] }} className={`min-w-0 flex flex-col rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6 dark:border-border dark:bg-card ${className}`}>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-black text-neutral-900 dark:text-white">{title}</h3>
         {badge}
       </div>
@@ -81,6 +82,7 @@ export default function AdminAnalyticsPage() {
     totalProducts: 0,
     dailyOrders: 0,
     dailyRevenue: 0,
+    growthData: [],
     bestSellers: [],
     categoryDistribution: [],
   });
@@ -101,16 +103,8 @@ export default function AdminAnalyticsPage() {
         Authorization: `Bearer ${token}`,
       };
 
-      const [compRes, usersRes, productsRes, categoryRes] = await Promise.all([
+      const [compRes, categoryRes] = await Promise.all([
         axios.get(apiUrl("/api/orders/analytics/comprehensive", API), {
-          signal,
-          headers,
-        }),
-        axios.get(apiUrl("/api/users/all", API), {
-          signal,
-          headers,
-        }),
-        axios.get(apiUrl("/api/products", API), {
           signal,
           headers,
         }),
@@ -128,8 +122,9 @@ export default function AdminAnalyticsPage() {
         totalProductsSold: d.overall?.totalProductsSold || 0,
         dailyOrders: d.daily?.dailyOrders || 0,
         dailyRevenue: d.daily?.dailyRevenue || 0,
-        totalCustomers: usersRes.data?.length || 0,
-        totalProducts: productsRes.data?.length || 0,
+        totalCustomers: d.totalCustomers || 0,
+        totalProducts: d.totalProducts || 0,
+        growthData: d.growthData || [],
         bestSellers: d.bestSellers || [],
         categoryDistribution: categoryRes.data || [],
       });
@@ -176,13 +171,7 @@ export default function AdminAnalyticsPage() {
     { title: "Products", value: analytics.totalProducts.toLocaleString(), icon: <Boxes size={17} />, accent: "#ec4899" },
   ];
 
-  const growthData = [
-    { month: "Jan", revenue: 15000 },
-    { month: "Feb", revenue: 25000 },
-    { month: "Mar", revenue: 18000 },
-    { month: "Apr", revenue: 32000 },
-    { month: "May", revenue: Math.max(analytics.totalRevenue, 45000) },
-  ];
+  const growthData = analytics.growthData;
 
   const pieData = [
     { name: "Orders", value: analytics.totalOrders },
@@ -198,9 +187,9 @@ export default function AdminAnalyticsPage() {
     <main className="min-h-screen bg-neutral-50 p-4 text-neutral-900 dark:bg-background dark:text-white lg:p-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
         {/* HEADER */}
-        <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary shadow-lg shadow-secondary/20">
+        <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary shadow-lg shadow-secondary/20">
               <TrendingUp size={22} className="text-white" />
             </div>
             <div>
@@ -209,14 +198,14 @@ export default function AdminAnalyticsPage() {
             </div>
           </div>
 
-          <button onClick={() => fetchAnalytics(undefined, true)} disabled={refreshing} className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-neutral-600 shadow-sm transition hover:bg-neutral-50 disabled:opacity-50 dark:border-border dark:bg-card dark:text-neutral-300">
+          <button onClick={() => fetchAnalytics(undefined, true)} disabled={refreshing} className="flex shrink-0 self-start items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-neutral-600 shadow-sm transition hover:bg-neutral-50 disabled:opacity-50 dark:border-border dark:bg-card dark:text-neutral-300">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
         </motion.div>
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-6">
           {STAT_CARDS.map((card, i) => (
             <StatCard key={i} index={i} {...card} />
           ))}
@@ -225,8 +214,8 @@ export default function AdminAnalyticsPage() {
         {/* CHARTS ROW 1 */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* AREA CHART */}
-          <ChartCard title={<span className="flex items-center gap-2">📈 Revenue Growth</span>} delay={0.3} badge={<span className="rounded-full border border-green-200 bg-green-50 px-3 py-1 text-[11px] font-black text-green-600 dark:border-green-900/30 dark:bg-green-900/20">+12% MoM</span>}>
-            <div className="w-full lg:col-span-2" style={{ minHeight: 250 }}>
+          <ChartCard title={<span className="flex items-center gap-2">📈 Revenue Growth</span>} className="lg:col-span-2" delay={0.3} badge={<span className="rounded-full border border-green-200 bg-green-50 px-3 py-1 text-[11px] font-black text-green-600 dark:border-green-900/30 dark:bg-green-900/20">Last 6 months</span>}>
+            <div className="min-w-0 w-full" style={{ minHeight: 250 }}>
               <ResponsiveContainer width="100%" height={250}>
                 <AreaChart data={growthData} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}>
                   <defs>
@@ -298,7 +287,7 @@ export default function AdminAnalyticsPage() {
               <div className="flex flex-col gap-3 overflow-y-auto" style={{ maxHeight: "256px" }}>
                 {analytics.bestSellers.map((item, i) => {
                   const maxRev = Math.max(...analytics.bestSellers.map((b) => b.revenue));
-                  const pct = Math.round((item.revenue / maxRev) * 100);
+                  const pct = maxRev > 0 ? Math.round((item.revenue / maxRev) * 100) : 0;
                   const medals = ["🥇", "🥈", "🥉"];
                   return (
                     <div key={i} className="group rounded-2xl border border-neutral-100 bg-neutral-50/60 p-3.5 transition hover:border-neutral-200 dark:border-border dark:bg-neutral-900/40">
