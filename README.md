@@ -23,3 +23,11 @@ npm run build
 - [Development status](docs/DEVELOPMENT_STATUS.md): what works, how it was checked, what is missing
 - [Deployment and rollback](docs/DEPLOYMENT.md)
 - [Payments](docs/payment-integration-status.md)
+
+## Related code
+
+- [CAMX backend](https://github.com/Kelumsameera/camx-backend)
+- [CAMX web experience](https://github.com/Kelumsameera/camx-lk)
+- [Other CAMX frontend](https://github.com/Kelumsameera/camx_frontend)
+
+The two frontend repositories overlap. Confirm which one the live site is deployed from before archiving either.
