@@ -49,6 +49,7 @@ export type Settings = {
   contactPhone: string; contactEmail: string; contactAddress: string;
   facebook: string; instagram: string; youtube: string; linkedin: string;
   shipping: { flatRate: number; freeThreshold: number | null; districtRates: Record<string, number> } | null;
+  pcBuilder?: boolean;
   marketing: { ga4: string; googleAds: string; googleAdsPurchase: string; metaPixel: string; googleVerification: string; metaVerification: string };
 };
 

@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import axios from "axios";
+import { Trash2, Upload } from "lucide-react";
+import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
+import toast from "react-hot-toast";
 import { send } from "@/lib/admin";
+import { errorMessage } from "@/lib/errors";
+import { MAX_VIDEO_MB, uploadVideo } from "@/lib/media";
 import { CONDITIONS, type Product } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
 import { ProductsField } from "./content/Fields";
@@ -16,7 +20,7 @@ export const readExtras = (product?: Product) => ({
   attributes: (product?.attributes || []).map((row): Row => ({ name: row.name, value: row.value })),
   compatibility: (product?.compatibility || []).map((row): Row => ({ item: row.item, status: row.status, note: row.note || "" })),
   documents: (product?.documents || []).map((row): Row => ({ title: row.title, url: row.url })),
-  videos: (product?.videos || []).map((id): Row => ({ url: `https://youtu.be/${id}` })),
+  videos: (product?.videos || []).map((id): Row => ({ url: id.startsWith("https://") ? id : `https://youtu.be/${id}` })),
   condition: product?.condition || "", months: String(product?.warranty?.months || ""), warrantyType: product?.warranty?.type || "", warrantyNote: product?.warranty?.note || "",
   accessories: product?.accessories || [], boughtTogether: product?.boughtTogether || [],
   bundle: (product?.bundleItems || []).map((row) => ({ ...row, quantity: String(row.quantity) })),
@@ -45,6 +49,16 @@ function Rows({ label, add, rows, columns, onChange }: { label: string; add: str
 export default function ProductExtrasForm({ value, onChange, category, product }: { value: Extras; onChange: Dispatch<SetStateAction<Extras>>; category: string; product?: Product }) {
   const templates = useApi<SpecTemplate[]>("/api/products/spec-templates");
   const [packs, setPacks] = useState("1");
+  const [progress, setProgress] = useState<number | null>(null);
+  async function addVideo(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setProgress(0);
+    try { const { url } = await uploadVideo(file, product?.name || file.name, setProgress); onChange((current) => ({ ...current, videos: [...current.videos, { url }] })); toast.success("Video added. Save the product to keep it."); }
+    catch (problem) { toast.error(axios.isAxiosError(problem) ? errorMessage(problem, "Unable to upload the video.") : problem instanceof Error ? problem.message : "Unable to upload the video."); }
+    setProgress(null);
+  }
   const set = (change: Partial<Extras>) => onChange((current) => ({ ...current, ...change }));
   const text = (name: { [K in keyof Extras]: Extras[K] extends string ? K : never }[keyof Extras]) => ({ value: value[name] as string, onChange: (event: { target: { value: string } }) => set({ [name]: event.target.value }), className: "field" });
   const sorted = [...(templates.data || [])].sort((a, b) => Number(b.category === category) - Number(a.category === category));
@@ -57,7 +71,8 @@ export default function ProductExtrasForm({ value, onChange, category, product }
         <Rows label="Compatibility" add="Add a compatible item" rows={value.compatibility} columns={[{ key: "item", label: "Device, app or system" }, { key: "status", label: "Works", options: [["unknown", "Not confirmed"], ["yes", "Works"], ["no", "Does not work"]] }, { key: "note", label: "Note" }]} onChange={(compatibility) => set({ compatibility })} />
         <div className="grid gap-4 sm:grid-cols-3"><Field label="Condition"><select {...text("condition")}><option value="">Not stated</option>{Object.entries(CONDITIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field><Field label="Warranty (months)"><input type="number" min="0" max="240" step="1" {...text("months")} /></Field><Field label="Warranty by"><select {...text("warrantyType")}><option value="">Not stated</option><option value="manufacturer">Manufacturer</option><option value="store">Store</option></select></Field><Field label="Warranty note" className="sm:col-span-3"><input maxLength={500} {...text("warrantyNote")} /></Field></div>
         <Rows label="Manuals and datasheets" add="Add a document" rows={value.documents} columns={[{ key: "title", label: "Title" }, { key: "url", label: "https:// address", type: "url" }]} onChange={(documents) => set({ documents })} />
-        <Rows label="Videos" add="Add a YouTube video" rows={value.videos} columns={[{ key: "url", label: "YouTube address", type: "url" }]} onChange={(videos) => set({ videos })} />
+        <div><Rows label="Videos" add="Add a YouTube video" rows={value.videos} columns={[{ key: "url", label: "Video address", type: "url" }]} onChange={(videos) => set({ videos })} />
+          <label className={`btn btn-outline mt-3 cursor-pointer focus-within:outline-2 ${progress === null ? "" : "pointer-events-none opacity-60"}`}><Upload size={16} aria-hidden />{progress === null ? "Upload a video" : `Uploading ${progress}%`}<input type="file" accept="video/mp4,video/webm,video/quicktime" disabled={progress !== null} onChange={addVideo} className="sr-only" /></label><p className="mt-2 text-sm text-subtle">MP4, WebM or MOV, up to {MAX_VIDEO_MB} MB.</p></div>
       </section>
       <section className={panel}><h2 className="text-lg font-semibold">Related products and bundles</h2>
         <ProductsField label="Accessories" value={value.accessories} onChange={(accessories) => set({ accessories })} />

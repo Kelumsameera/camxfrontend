@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {preview.isEnabled && <form action="/preview/exit" method="post" className="flex flex-wrap items-center justify-center gap-4 bg-amber-300 px-4 py-2 text-sm text-black print:hidden"><span>You are previewing drafts. Visitors do not see this.</span><button className="min-h-10 font-semibold underline">Leave preview</button></form>}
         <Providers tags={tags}>
-          <Header categories={categories} announcement={site.announcement} />
+          <Header categories={categories} announcement={site.announcement} pcBuilder={Boolean(settings.pcBuilder)} />
           <div id="content">{children}</div>
           <Footer settings={settings} site={site} cookies={hasTags(tags)} />
         </Providers>

@@ -4,6 +4,7 @@ import { cookies, draftMode } from "next/headers";
 import { cache } from "react";
 import { apiUrl } from "./api";
 import { defaultContent } from "./content/defaults";
+import type { Slot } from "./builder";
 import type { ContentKey, ContentOf, PageKey } from "./content/types";
 import type { CategoryNode, HomeReview, Product, RelatedProducts, Settings } from "./shop";
 
@@ -29,6 +30,7 @@ export type Facets = { brands: { name: string; count: number }[]; minPrice: numb
 
 // Filled up with the defaults, so a page still renders while the API is one version behind.
 export const getSettings = cache(async () => ({ ...NO_SETTINGS, ...(await read<Partial<Settings>>("/api/settings", {}, 60, ["content"])) }));
+export const getBuilderSlots = cache(async () => (await read<{ slots: Slot[] }>("/api/builder", { slots: [] }, 60, ["content"])).slots);
 export const getCategories = cache(() => read<CategoryNode[]>("/api/categories/tree", []));
 // Published content for everyone; the latest draft for an editor who opened a preview (see app/preview).
 export const getContent = cache(async <K extends ContentKey>(key: K): Promise<ContentOf<K>> => {

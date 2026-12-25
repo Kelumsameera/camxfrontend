@@ -8,7 +8,7 @@ import { hasPermission, useUser } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { AdminPage, Field, LoadState } from "../ui";
 
-const SECTIONS: { title: string; fields: [Exclude<keyof Settings, "shipping" | "marketing">, string, number, string?][] }[] = [
+const SECTIONS: { title: string; fields: [Exclude<keyof Settings, "shipping" | "marketing" | "pcBuilder">, string, number, string?][] }[] = [
   { title: "Contact details", fields: [["contactPhone", "Phone", 30], ["contactEmail", "Email", 254], ["contactAddress", "Address", 200]] },
   { title: "Social links", fields: [["facebook", "Facebook", 300], ["instagram", "Instagram", 300], ["youtube", "YouTube", 300], ["linkedin", "LinkedIn", 300]] },
 ];
@@ -20,10 +20,10 @@ const TAGS: [keyof Settings["marketing"], string, string, string][] = [
 ];
 
 function SettingsForm({ settings }: { settings: Settings }) {
-  const { shipping, marketing, ...initial } = settings;
+  const { shipping, marketing } = settings;
   const mayTag = hasPermission(useUser(), "settings");
   const [tags, setTags] = useState(marketing);
-  const [text, setText] = useState(initial);
+  const [text, setText] = useState(() => Object.fromEntries(SECTIONS.flatMap((section) => section.fields.map(([name]) => [name, settings[name] || ""]))));
   const [flat, setFlat] = useState(shipping ? String(shipping.flatRate) : "");
   const [free, setFree] = useState(shipping?.freeThreshold != null ? String(shipping.freeThreshold) : "");
   const [rates, setRates] = useState<Record<string, string>>(Object.fromEntries(Object.entries(shipping?.districtRates || {}).map(([name, rate]) => [name, String(rate)])));

@@ -10,12 +10,16 @@ import { checkoutHeaders, clearCheckoutAttempt } from "@/lib/checkout";
 import { getCollection } from "@/lib/collections";
 import { errorMessage } from "@/lib/errors";
 import type { Order } from "@/lib/orders";
+import { canvasDraw, encodeReceipt, receiptLines } from "@/lib/escpos";
+import { getPrinter, printBytes } from "@/lib/printer";
+import { sameCode, useScanner } from "@/lib/scanner";
 import { formatPrice, isRemoteUnknown, nameOf, safeImage, type Product } from "@/lib/shop";
 import { splitSerials, type ReceiptSettings, type Till } from "@/lib/stock";
 import { useApi } from "@/lib/useApi";
 import { locationName, useLocations } from "../LocationSelect";
 import { Field, LoadState, Tabs } from "../ui";
 import POSReceipt from "./POSReceipt";
+import PrinterPanel from "./PrinterPanel";
 import { OpenTill, TillModal, TillSummary } from "./TillPanel";
 
 // One sellable thing: a product, or one option of a product.
@@ -45,7 +49,9 @@ export default function PosPage() {
   const till = session.data?.session;
   const locations = useLocations();
   const branch = till?.location;
+  const branchDetails = branch && branch !== "main" ? locations.find((entry) => entry.code === branch) : undefined;
   const [received, setReceived] = useState("");
+  const [printing, setPrinting] = useState(false);
   const [paid, setPaid] = useState<PaidOrder | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -77,14 +83,28 @@ export default function PosPage() {
     if (quantity > item.stock) return toast.error(`Only ${item.stock} of ${item.name} in stock.`);
     setCart((current) => ({ ...current, [item.key]: Math.max(0, quantity) }));
   }
-  // A barcode scanner types the code and presses Enter.
+  const add = (item: Item) => setQuantity(item, (cart[item.key] || 0) + 1);
+  const withCode = (code: string) => items?.find((item) => item.codes.some((value) => sameCode(value, code)));
+  // Works while no field is focused; the search field handles its own scans below.
+  useScanner((code) => { if (!till || paid || ended) return; const match = withCode(code); if (match) add(match); else toast.error(`No product here has the code ${code}.`); });
   function scan(event: FormEvent) {
     event.preventDefault();
-    const code = search.trim().toLowerCase();
-    const match = items?.find((item) => item.codes.some((value) => value.toLowerCase() === code)) || (shown.length === 1 ? shown[0] : undefined);
+    const code = search.trim();
+    const match = withCode(code) || (shown.length === 1 ? shown[0] : undefined);
     if (!code || !match) return toast.error("No product has that code.");
-    setQuantity(match, (cart[match.key] || 0) + 1);
+    add(match);
     setSearch("");
+  }
+  async function printReceipt(order: PaidOrder, afterSale = false) {
+    const printer = getPrinter();
+    if (!printer || !receipt.data) { if (!afterSale) window.print(); return; }
+    const { width } = receipt.data;
+    const cash = order.paymentMethod === "CASH";
+    const drawer = afterSale && cash && printer.drawer;
+    if (afterSale && !printer.automatic && !drawer) return;
+    const bytes = encodeReceipt(afterSale && !printer.automatic ? [] : receiptLines(order, receipt.data, { received: cash ? Number(received) : 0, branch: branchDetails }), width, { draw: canvasDraw(width), openDrawer: drawer });
+    try { await printBytes(printer, bytes); }
+    catch (problem) { toast.error(`${problem instanceof Error ? problem.message : "The receipt could not be printed."} The sale is saved.`); if (!afterSale) window.print(); }
   }
   async function checkout() {
     if (busy.current || !lines.length) return;
@@ -95,6 +115,7 @@ export default function PosPage() {
       const { data } = await axios.post<{ order: PaidOrder }>(apiUrl("/api/orders/pos/checkout"), payload, { headers: await checkoutHeaders("pos", payload) });
       clearCheckoutAttempt("pos");
       setPaid(data.order);
+      void printReceipt(data.order, true);
       void session.reload();
     } catch (failure) { toast.error(errorMessage(failure, "Unable to complete the sale.")); void load(); }
     finally { busy.current = false; setSaving(false); }
@@ -106,19 +127,20 @@ export default function PosPage() {
   if (!till && !paid) return <OpenTill onOpen={(next) => session.setData({ session: next })} />;
   if (paid) return (
     <div className="mx-auto max-w-md space-y-6 p-6 print:p-0">
-      <div role="status" className="text-center print:hidden"><h1 className="text-2xl font-semibold">Sale complete</h1><p className="mt-1 text-subtle">{paid.orderId}</p>{paid.paymentMethod === "CASH" && Number(received) >= paid.total && <p className="mt-3 text-xl">Change to give: <strong>{formatPrice(Number(received) - paid.total)}</strong></p>}<div className="mt-5 flex justify-center gap-3"><button type="button" onClick={() => window.print()} className="btn btn-outline"><Printer size={16} aria-hidden />Print receipt</button><button type="button" autoFocus onClick={newSale} className="btn btn-primary">New sale</button></div></div>
-      {receipt.data && <><style>{`@page { size: ${receipt.data.width}mm auto; margin: 4mm; }`}</style><POSReceipt order={paid} settings={receipt.data} branch={branch && branch !== "main" ? locations.find((entry) => entry.code === branch) : undefined} received={paid.paymentMethod === "CASH" ? Number(received) : 0} /></>}
+      <div role="status" className="text-center print:hidden"><h1 className="text-2xl font-semibold">Sale complete</h1><p className="mt-1 text-subtle">{paid.orderId}</p>{paid.paymentMethod === "CASH" && Number(received) >= paid.total && <p className="mt-3 text-xl">Change to give: <strong>{formatPrice(Number(received) - paid.total)}</strong></p>}<div className="mt-5 flex justify-center gap-3"><button type="button" onClick={() => printReceipt(paid)} className="btn btn-outline"><Printer size={16} aria-hidden />Print receipt</button><button type="button" autoFocus onClick={newSale} className="btn btn-primary">New sale</button></div></div>
+      {receipt.data && <><style>{`@page { size: ${receipt.data.width}mm auto; margin: 4mm; }`}</style><POSReceipt order={paid} settings={receipt.data} branch={branchDetails} received={paid.paymentMethod === "CASH" ? Number(received) : 0} /></>}
     </div>
   );
 
   return (
     <div className="grid lg:h-dvh lg:grid-cols-[1fr_24rem]">
       <div className="min-w-0 space-y-4 p-4 sm:p-6 lg:overflow-y-auto">
-        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Point of sale{locations.length > 1 && <span className="block text-sm font-normal text-subtle">{locationName(locations, branch)}</span>}</h1><button type="button" onClick={() => setPanel(true)} className="btn btn-outline">Till</button></div>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Point of sale{locations.length > 1 && <span className="block text-sm font-normal text-subtle">{locationName(locations, branch)}</span>}</h1><div className="flex gap-2"><button type="button" onClick={() => setPrinting(true)} className="btn btn-outline"><Printer size={16} aria-hidden />Printer</button><button type="button" onClick={() => setPanel(true)} className="btn btn-outline">Till</button></div></div>
+        {printing && <PrinterPanel width={receipt.data?.width || 80} onClose={() => setPrinting(false)} />}
         {panel && till && <TillModal till={till} onChange={(next) => session.setData({ session: next })} onClose={() => setPanel(false)} onEnded={(next) => { setPanel(false); setEnded(next); }} />}
         <form onSubmit={scan} className="flex flex-wrap gap-3"><input autoFocus type="search" aria-label="Search or scan" placeholder="Search, or scan a barcode" value={search} onChange={(event) => setSearch(event.target.value)} className="field min-w-0 flex-1 basis-60" /><select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className="field w-auto max-w-full"><option value="">All categories</option>{categories.map((name) => <option key={name}>{name}</option>)}</select></form>
         <LoadState loading={!items} error={error} retry={load} />
-        {items && (shown.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">{shown.map((item) => { const src = safeImage(item.image); return <li key={item.key}><button type="button" onClick={() => setQuantity(item, (cart[item.key] || 0) + 1)} className={`panel flex h-full w-full flex-col p-3 text-left hover:border-foreground/40 ${cart[item.key] ? "ring-2 ring-secondary" : ""}`}><Image src={src} alt="" width={200} height={200} unoptimized={isRemoteUnknown(src)} className="aspect-square w-full rounded-lg bg-white object-contain" /><span className="mt-2 flex-1 text-sm font-medium">{item.name}{item.option && <span className="block font-normal text-subtle">{item.option}</span>}</span><span className="mt-2 text-sm font-semibold">{formatPrice(item.price)}</span><span className="text-sm text-subtle">{item.stock} in stock</span></button></li>; })}</ul> : <p className="py-14 text-center text-subtle">No products match.</p>)}
+        {items && (shown.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">{shown.map((item) => { const src = safeImage(item.image); return <li key={item.key}><button type="button" onClick={() => add(item)} className={`panel flex h-full w-full flex-col p-3 text-left hover:border-foreground/40 ${cart[item.key] ? "ring-2 ring-secondary" : ""}`}><Image src={src} alt="" width={200} height={200} unoptimized={isRemoteUnknown(src)} className="aspect-square w-full rounded-lg bg-white object-contain" /><span className="mt-2 flex-1 text-sm font-medium">{item.name}{item.option && <span className="block font-normal text-subtle">{item.option}</span>}</span><span className="mt-2 text-sm font-semibold">{formatPrice(item.price)}</span><span className="text-sm text-subtle">{item.stock} in stock</span></button></li>; })}</ul> : <p className="py-14 text-center text-subtle">No products match.</p>)}
       </div>
       <section aria-label="Current sale" className="flex flex-col border-t border-border bg-card lg:min-h-0 lg:border-l lg:border-t-0">
         <div className="flex items-center justify-between p-4"><h2 className="text-lg font-semibold">Current sale</h2>{lines.length > 0 && <button type="button" onClick={() => { if (window.confirm("Clear this sale?")) setCart({}); }} className="link min-h-10">Clear</button>}</div>

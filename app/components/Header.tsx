@@ -20,8 +20,9 @@ function Count({ value }: { value: number }) {
   return value > 0 ? <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1 text-[11px] font-semibold text-white">{value > 99 ? "99+" : value}</span> : null;
 }
 
-export default function Header({ categories, announcement }: { categories: CategoryNode[]; announcement: { text: string; href: string } }) {
+export default function Header({ categories, announcement, pcBuilder }: { pcBuilder: boolean; categories: CategoryNode[]; announcement: { text: string; href: string } }) {
   const pathname = usePathname();
+  const links = [...(pcBuilder ? [{ href: "/pc-builder", label: "PC builder" }] : []), ...LINKS];
   const menu = useRef<HTMLDialogElement>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const wishlistCount = useWishlist().length;
@@ -64,7 +65,7 @@ export default function Header({ categories, announcement }: { categories: Categ
                 </div>
               )}
             </div>
-            {LINKS.map((link) => <Link key={link.href} href={link.href} className={tone(link.href)}>{link.label}</Link>)}
+            {links.map((link) => <Link key={link.href} href={link.href} className={tone(link.href)}>{link.label}</Link>)}
           </nav>
 
           <div className="ml-auto hidden max-w-sm flex-1 lg:block"><SearchBox /></div>
@@ -89,7 +90,7 @@ export default function Header({ categories, announcement }: { categories: Categ
                 {category.children.map((child) => <Link key={child._id} href={`/products?category=${child.slug}`} onClick={closeMenu} className="block py-2 pl-4 text-sm font-normal text-subtle">{child.name}</Link>)}
               </div>
             ))}
-            <div className="border-t border-border pt-2">{[...LINKS, { href: "/track-order", label: "Track an order" }].map((link) => <Link key={link.href} href={link.href} onClick={closeMenu} className="block py-3">{link.label}</Link>)}</div>
+            <div className="border-t border-border pt-2">{[...links, { href: "/track-order", label: "Track an order" }].map((link) => <Link key={link.href} href={link.href} onClick={closeMenu} className="block py-3">{link.label}</Link>)}</div>
           </nav>
           <div className="mt-auto space-y-4 border-t border-border pt-5"><UserData compact /><div className="flex items-center justify-between text-sm">Appearance <ThemeToggle /></div></div>
         </div>

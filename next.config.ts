@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 // React only needs eval, and the local API only needs plain http, during development.
 const dev = process.env.NODE_ENV !== "production";
 
-// Pages only talk to this site, the image upload and, after consent, the statistics and advertising tags.
+// Pages only talk to this site, the picture and video library and, after consent, the statistics and advertising tags.
 const GOOGLE = "https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://google.com https://www.googleadservices.com https://pagead2.googlesyndication.com";
 
 const nextConfig: NextConfig = {
@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
             value:
               "default-src 'self'; " +
               `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://connect.facebook.net https://accounts.google.com/gsi/client; ` +
+              "media-src 'self' https://res.cloudinary.com; " +
               "worker-src 'self' blob:; " +
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; " +
               "font-src 'self' data: https://fonts.gstatic.com; " +
