@@ -40,3 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 camx-analytics-key.json/
+# end-to-end tests
+/.e2e/

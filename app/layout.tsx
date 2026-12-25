@@ -4,7 +4,8 @@ import "./globals.css";
 import Header from "@/app/components/Header";
 import Footer from "./components/Footer";
 import { Providers } from "./theme-provider";
-import { getCategories, getSettings, SITE_URL } from "@/lib/server";
+import { draftMode } from "next/headers";
+import { getCategories, getContent, getSettings, SITE_URL } from "@/lib/server";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -25,15 +26,16 @@ export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme
 const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [categories, settings] = await Promise.all([getCategories(), getSettings()]);
+  const [categories, settings, site, preview] = await Promise.all([getCategories(), getSettings(), getContent("site"), draftMode()]);
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {preview.isEnabled && <form action="/preview/exit" method="post" className="flex flex-wrap items-center justify-center gap-4 bg-amber-300 px-4 py-2 text-sm text-black print:hidden"><span>You are previewing drafts. Visitors do not see this.</span><button className="min-h-10 font-semibold underline">Leave preview</button></form>}
         <Providers>
-          <Header categories={categories} announcement={settings.announcement} />
+          <Header categories={categories} announcement={site.announcement} />
           <div id="content">{children}</div>
-          <Footer settings={settings} />
+          <Footer settings={settings} site={site} />
         </Providers>
       </body>
     </html>

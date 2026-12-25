@@ -1,0 +1,192 @@
+{
+  "shipping-policy": {
+    "title": "Shipping policy",
+    "intro": "Where we deliver, what it costs and how to follow your order.",
+    "updated": "",
+    "sections": [
+      {
+        "title": "Where we deliver",
+        "html": "<p>We deliver to all districts in Sri Lanka.</p>"
+      },
+      {
+        "title": "Delivery charges",
+        "html": "{{delivery_charges}}"
+      },
+      {
+        "title": "Delivery time",
+        "html": "<p>Where a delivery estimate is available, it is shown on the product page. Weather, public holidays and courier delays can extend it.</p>"
+      },
+      {
+        "title": "Tracking",
+        "html": "<p>Once your order ships, the courier and tracking number appear on the order. Follow it under <a href=\"/orders\">My orders</a>, or use <a href=\"/track-order\">Track an order</a> if you checked out as a guest.</p>"
+      },
+      {
+        "title": "Damaged or missing items",
+        "html": "<p>Check the parcel when it arrives and contact us as soon as possible if anything is damaged or missing.</p>"
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "Delivery areas, charges and tracking for CAMX.lk orders."
+  },
+  "refund-policy": {
+    "title": "Refund policy",
+    "intro": "The conditions under which refunds, cancellations and returns may be processed.",
+    "updated": "June 2026",
+    "sections": [
+      {
+        "title": "Product returns",
+        "html": "<p>You may request a return for eligible products within 7 days of delivery, subject to these conditions:</p><ul><li>The product must be unused and in original condition.</li><li>Original packaging, accessories, and invoices must be provided.</li><li>Physically damaged or modified products are not eligible for refunds.</li><li>Certain custom-installed or special-order products may not be returnable.</li></ul>"
+      },
+      {
+        "title": "How to request a return",
+        "html": "<p>Sign in, open the order under <a href=\"/orders\">My orders</a> and choose “Request a return”. If you ordered as a guest, contact us with your order number.</p>"
+      },
+      {
+        "title": "Refund processing",
+        "html": "<p>Approved refunds will be processed using the original payment method whenever possible.</p><ul><li>Refund processing may take 5–14 business days depending on the payment provider.</li><li>Installation or transportation charges may be non-refundable.</li><li>Partial refunds may apply in certain service-related cases.</li></ul>"
+      },
+      {
+        "title": "Service cancellations",
+        "html": "<p>You may cancel a service booking before installation or project commencement.</p><ul><li>Cancellation requests must be submitted in advance.</li><li>Deposits may be partially refundable depending on project preparation status.</li><li>Completed installations and finalized services are generally non-refundable.</li></ul>"
+      },
+      {
+        "title": "Non-refundable items",
+        "html": "<p>The following items and services are generally non-refundable:</p><ul><li>Completed installation services</li><li>Customized or special-order products</li><li>Software licenses and activated subscriptions</li><li>Products damaged due to misuse or negligence</li></ul>"
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "How returns, refunds and cancellations work at CAMX.lk."
+  },
+  "privacy-policy": {
+    "title": "Privacy policy",
+    "intro": "How your personal information is collected, used and protected when you use our shop and security services.",
+    "updated": "June 2026",
+    "sections": [
+      {
+        "title": "Information we collect",
+        "html": "<p>We may collect personal and technical information when you use our website, contact our team, or purchase our products and services.</p><ul><li>Full name and company information</li><li>Email address and phone number</li><li>Installation and delivery addresses, and project details</li><li>Device usage and browsing information</li><li>Payment and transaction information. We never see or store card numbers.</li></ul>"
+      },
+      {
+        "title": "How we use your information",
+        "html": "<ul><li>Provide CCTV and security solutions</li><li>Process orders and service requests</li><li>Improve customer support</li><li>Send updates regarding installations and maintenance</li><li>Improve website performance and security</li></ul>"
+      },
+      {
+        "title": "Cookies and browser storage",
+        "html": "<p>Your cart, wishlist, sign-in and theme are kept in your browser so the shop works. Analytics runs only if you accept it, and never receives your name, email, phone number or address.</p>"
+      },
+      {
+        "title": "Data protection",
+        "html": "<p>We use security measures to protect your personal information from unauthorized access, misuse, or data breaches.</p><ul><li>Encrypted connections</li><li>Hashed passwords</li><li>Limited staff access to sensitive information</li></ul>"
+      },
+      {
+        "title": "Third-party services",
+        "html": "<p>We may use third-party services such as payment gateways, analytics providers, and cloud platforms. They receive only the minimum information needed to perform their service.</p>"
+      },
+      {
+        "title": "Your rights",
+        "html": "<p>You can update or delete your account yourself under <a href=\"/account\">My account</a>. You also have the right to:</p><ul><li>Request access to your personal data</li><li>Correct inaccurate information</li><li>Request deletion of your information</li><li>Withdraw marketing communication consent</li></ul>"
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "What personal information CAMX.lk collects and how it is used."
+  },
+  "terms-and-conditions": {
+    "title": "Terms and conditions",
+    "intro": "Please read these terms before using CAMX.lk services, products and website.",
+    "updated": "June 2026",
+    "sections": [
+      {
+        "title": "Acceptance of terms",
+        "html": "<p>By accessing or using CAMX.lk services, you agree to comply with and be bound by these Terms &amp; Conditions. If you do not agree with any part of these terms, please refrain from using our services.</p>"
+      },
+      {
+        "title": "Services and installations",
+        "html": "<p>CAMX.lk provides CCTV surveillance systems, smart security solutions, maintenance services, and related technical support.</p><ul><li>Installation schedules are subject to availability.</li><li>Customers must provide safe access to installation locations.</li><li>Delays caused by external conditions may affect delivery timelines.</li><li>Unauthorized modifications to installed systems may void service warranties.</li></ul>"
+      },
+      {
+        "title": "Payments and billing",
+        "html": "<ul><li>Payments must be completed according to agreed quotations or invoices.</li><li>Deposits may be required before installations or custom orders.</li><li>Late payments may result in temporary suspension of services.</li><li>Prices and service charges are subject to change without prior notice.</li></ul>"
+      },
+      {
+        "title": "Privacy and security",
+        "html": "<p>CAMX.lk respects customer privacy and applies security measures to protect user data. See our <a href=\"/privacy-policy\">privacy policy</a>.</p>"
+      },
+      {
+        "title": "Limitation of liability",
+        "html": "<p>CAMX.lk shall not be held responsible for damages, losses, or interruptions caused by:</p><ul><li>Internet or electricity failures</li><li>Unauthorized third-party access</li><li>Natural disasters or external incidents</li><li>Improper handling of equipment by customers</li></ul>"
+      },
+      {
+        "title": "Changes to terms",
+        "html": "<p>CAMX.lk reserves the right to update or modify these Terms &amp; Conditions at any time without prior notice. Continued use of our services after changes indicates acceptance of the updated terms.</p>"
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "The terms that apply to CAMX.lk products, services and website."
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "intro": "",
+    "updated": "",
+    "sections": [
+      {
+        "title": "What services does CAMX.lk provide?",
+        "html": "<p>CCTV camera installation, smart surveillance systems, access control, security maintenance and monitoring systems across Sri Lanka.</p>"
+      },
+      {
+        "title": "Do your CCTV systems support remote viewing?",
+        "html": "<p>Yes. Most of our CCTV systems support remote access through mobile apps and desktop platforms, so you can check your property from anywhere.</p>"
+      },
+      {
+        "title": "Do you provide installation services?",
+        "html": "<p>Yes. Our technical team handles installation, system setup, testing and customer guidance for all supported products.</p>"
+      },
+      {
+        "title": "How long does installation take?",
+        "html": "<p>It depends on the size and complexity of the project. Standard home installations are usually completed within one day.</p>"
+      },
+      {
+        "title": "What payment methods do you accept?",
+        "html": "<p>Cash on delivery and bank transfer. The methods available for your order are shown at checkout.</p>"
+      },
+      {
+        "title": "Do your products include warranties?",
+        "html": "<p>Most products and installations include warranty coverage. The period varies by manufacturer and service agreement.</p>"
+      },
+      {
+        "title": "Can I cancel or return an order?",
+        "html": "<p>You can cancel an order yourself until we start processing it, and request a return within 7 days of delivery. Both are under My orders.</p>"
+      },
+      {
+        "title": "Can I request technical support after installation?",
+        "html": "<p>Yes. We provide technical support, troubleshooting and maintenance for installed systems.</p>"
+      },
+      {
+        "title": "Do you provide security solutions for businesses?",
+        "html": "<p>Yes. We design surveillance and security solutions for offices, warehouses, factories, shops and industrial sites.</p>"
+      }
+    ],
+    "seoTitle": "FAQ",
+    "seoDescription": "Answers about CAMX.lk products, installation, payment and support."
+  },
+  "about": {
+    "title": "We make homes and businesses in Sri Lanka safer.",
+    "intro": "CAMX.lk supplies, installs and maintains CCTV, surveillance and smart security systems for homes, offices, shops and enterprises.",
+    "updated": "",
+    "sections": [
+      {
+        "title": "Who we are",
+        "html": "<p>We specialise in CCTV surveillance and smart security technology, backed by professional installation and long-term technical support.</p>"
+      },
+      {
+        "title": "Our mission",
+        "html": "<p>To deliver reliable, modern and affordable security through good equipment and expert service.</p>"
+      },
+      {
+        "title": "Why customers choose us",
+        "html": "<ul><li><strong>Professional installation</strong><br>Experienced technicians and clean, reliable installations.</li><li><strong>Current technology</strong><br>Modern CCTV systems with smart surveillance features.</li><li><strong>Built to last</strong><br>Stable security systems for homes, shops and industrial sites.</li><li><strong>Support afterwards</strong><br>Friendly technical support and after-sales service.</li></ul>"
+      }
+    ],
+    "seoTitle": "About us",
+    "seoDescription": "CAMX.lk supplies and installs CCTV and smart security systems across Sri Lanka."
+  }
+}

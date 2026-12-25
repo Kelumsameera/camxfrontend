@@ -20,7 +20,7 @@ function Count({ value }: { value: number }) {
   return value > 0 ? <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1 text-[11px] font-semibold text-white">{value > 99 ? "99+" : value}</span> : null;
 }
 
-export default function Header({ categories, announcement }: { categories: CategoryNode[]; announcement: string }) {
+export default function Header({ categories, announcement }: { categories: CategoryNode[]; announcement: { text: string; href: string } }) {
   const pathname = usePathname();
   const menu = useRef<HTMLDialogElement>(null);
   const [shopOpen, setShopOpen] = useState(false);
@@ -36,7 +36,7 @@ export default function Header({ categories, announcement }: { categories: Categ
   return (
     <>
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-full focus:bg-secondary focus:px-5 focus:py-3 focus:text-white">Skip to content</a>
-      {announcement && <p className="bg-[#0b1220] px-4 py-2.5 text-center text-sm text-white">{announcement}</p>}
+      {announcement.text && <p className="bg-[#0b1220] px-4 py-2.5 text-center text-sm text-white">{announcement.href ? <Link href={announcement.href} className="underline underline-offset-4">{announcement.text}</Link> : announcement.text}</p>}
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-lg" onKeyDown={(event) => { if (event.key === "Escape") setShopOpen(false); }}>
         <div className="shell flex h-18 items-center gap-2 lg:gap-6">
           <button type="button" aria-label="Open menu" onClick={() => menu.current?.showModal()} className="icon-btn -ml-2 lg:hidden"><Menu size={22} /></button>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Boxes, ClipboardList, CreditCard, FolderTree, History, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, ScanBarcode, Send, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ClipboardList, CreditCard, FolderTree, History, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, PanelsTopLeft, ScanBarcode, Send, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
 import ThemeToggle from "../components/ThemeToggle";
 import { hasPermission, isStaff, readStoredUser, refreshUser, signOut, useUser } from "@/lib/auth";
 import toast from "react-hot-toast";
@@ -13,7 +13,7 @@ const GROUPS = [
   { title: "Sell", items: [{ name: "Dashboard", href: "/admin", icon: LayoutDashboard, needs: "reports" }, { name: "Orders", href: "/admin/orders", icon: ClipboardList, CreditCard, needs: "orders.read" }, { name: "Payments", href: "/admin/payments", icon: CreditCard, needs: "payments" }, { name: "Point of sale", href: "/admin/pos", icon: ScanBarcode, needs: "pos" }, { name: "Analytics", href: "/admin/analytics", icon: BarChart3, needs: "reports" }] },
   { title: "Catalogue", items: [{ name: "Products", href: "/admin/products", icon: Package, needs: "catalogue" }, { name: "Categories", href: "/admin/categories", icon: FolderTree, needs: "catalogue" }, { name: "Inventory", href: "/admin/inventory", icon: Boxes, needs: "inventory" }] },
   { title: "Customers", items: [{ name: "Customers", href: "/admin/customers", icon: Users, needs: "customers.read" }, { name: "Reviews", href: "/admin/reviews", icon: Star, needs: "reviews" }, { name: "Messages", href: "/admin/messages", icon: MessageSquare, needs: "support" }, { name: "Newsletter", href: "/admin/newsletter", icon: Mail, needs: "marketing" }] },
-  { title: "Store", items: [{ name: "Coupons", href: "/admin/coupons", icon: TicketPercent, needs: "marketing" }, { name: "Emails", href: "/admin/emails", icon: Send, needs: "emails" }, { name: "Settings", href: "/admin/settings", icon: Settings, needs: "content" }, { name: "Activity", href: "/admin/activity", icon: History, needs: "logs" }] },
+  { title: "Store", items: [{ name: "Coupons", href: "/admin/coupons", icon: TicketPercent, needs: "marketing" }, { name: "Content", href: "/admin/content", icon: PanelsTopLeft, needs: "content" }, { name: "Emails", href: "/admin/emails", icon: Send, needs: "emails" }, { name: "Settings", href: "/admin/settings", icon: Settings, needs: "content" }, { name: "Activity", href: "/admin/activity", icon: History, needs: "logs" }] },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {

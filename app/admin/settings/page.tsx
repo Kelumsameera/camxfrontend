@@ -7,7 +7,6 @@ import { useApi } from "@/lib/useApi";
 import { AdminPage, Field, LoadState } from "../ui";
 
 const SECTIONS: { title: string; fields: [Exclude<keyof Settings, "shipping">, string, number, string?][] }[] = [
-  { title: "Announcement and promotion", fields: [["announcement", "Announcement bar", 160, "Shown at the top of every page. Leave empty to hide it."], ["promoTitle", "Promotion title", 100], ["promoText", "Promotion text", 240], ["promoLink", "Promotion link", 300, "Starts with / or https://"]] },
   { title: "Contact details", fields: [["contactPhone", "Phone", 30], ["contactEmail", "Email", 254], ["contactAddress", "Address", 200]] },
   { title: "Social links", fields: [["facebook", "Facebook", 300], ["instagram", "Instagram", 300], ["youtube", "YouTube", 300], ["linkedin", "LinkedIn", 300]] },
 ];

@@ -133,3 +133,14 @@
     @apply text-3xl font-semibold tracking-tight text-foreground sm:text-4xl;
   }
 }
+
+/* Text written in the admin area */
+.rich > * + * { margin-top: 0.75rem; }
+.rich ul { list-style: disc; padding-left: 1.25rem; }
+.rich ol { list-style: decimal; padding-left: 1.25rem; }
+.rich li + li { margin-top: 0.5rem; }
+.rich h2, .rich h3, .rich h4 { font-weight: 600; font-size: 1.125rem; }
+.rich a { @apply font-medium text-secondary underline-offset-4 hover:underline dark:text-[#8ea6ff]; }
+.rich img { max-width: 100%; height: auto; border-radius: 1rem; }
+.rich table { width: 100%; text-align: left; border-collapse: collapse; }
+.rich th, .rich td { padding: 0.5rem; border-bottom: 1px solid var(--border); }

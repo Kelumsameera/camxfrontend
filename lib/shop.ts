@@ -44,6 +44,7 @@ export type Review = { _id: string; name: string; rating: number; title: string;
 export const DISTRICTS = ["Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Colombo", "Galle", "Gampaha", "Hambantota", "Jaffna", "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala", "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Nuwara Eliya", "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"];
 
 export const formatPrice = (value?: number) => `LKR ${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+export const whatsappHref = ({ whatsapp, whatsappMessage }: { whatsapp: string; whatsappMessage: string }) => `https://wa.me/${whatsapp.replace(/\D/g, "")}${whatsappMessage ? `?text=${encodeURIComponent(whatsappMessage)}` : ""}`;
 export const nameOf = (value: Named) => (typeof value === "string" ? value : value?.name || "");
 export const slugOf = (value: Named) => (value && typeof value === "object" ? value.slug || "" : "");
 export const productHref = (product: { productId?: string; _id: string }) => `/products/${encodeURIComponent(product.productId || product._id)}`;

@@ -1,21 +1,18 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import Rich from "../components/Rich";
+import { getContent, pageMetadata } from "@/lib/server";
 
-export const metadata: Metadata = { title: "About us", description: "CAMX.lk supplies and installs CCTV and smart security systems across Sri Lanka.", alternates: { canonical: "/about" } };
+export const generateMetadata = () => pageMetadata("about");
 
-const REASONS = [["Professional installation", "Experienced technicians and clean, reliable installations."], ["Current technology", "Modern CCTV systems with smart surveillance features."], ["Built to last", "Stable security systems for homes, shops and industrial sites."], ["Support afterwards", "Friendly technical support and after-sales service."]];
-
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { title, intro, sections } = await getContent("about");
   return (
     <main className="page">
       <div className="shell">
-        <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">We make homes and businesses in Sri Lanka safer.</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-subtle">CAMX.lk supplies, installs and maintains CCTV, surveillance and smart security systems for homes, offices, shops and enterprises.</p>
-        <div className="mt-14 grid gap-10 border-t border-border pt-12 md:grid-cols-2">
-          <section><h2 className="text-2xl font-semibold">Who we are</h2><p className="mt-3 leading-7 text-subtle">We specialise in CCTV surveillance and smart security technology, backed by professional installation and long-term technical support.</p></section>
-          <section><h2 className="text-2xl font-semibold">Our mission</h2><p className="mt-3 leading-7 text-subtle">To deliver reliable, modern and affordable security through good equipment and expert service.</p></section>
-        </div>
-        <section className="mt-14 rounded-3xl bg-muted p-8 sm:p-12"><h2 className="text-2xl font-semibold">Why customers choose us</h2><dl className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{REASONS.map(([title, text]) => <div key={title}><dt className="font-semibold">{title}</dt><dd className="mt-1.5 text-sm leading-6 text-subtle">{text}</dd></div>)}</dl></section>
+        <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{title}</h1>
+        {intro && <p className="mt-6 max-w-2xl text-lg leading-8 text-subtle">{intro}</p>}
+        {sections.length > 0 && <div className="mt-14 grid gap-10 border-t border-border pt-12 md:grid-cols-2">{sections.slice(0, 2).map((section, index) => <section key={index}><h2 className="text-2xl font-semibold">{section.title}</h2><Rich html={section.html} className="mt-3 leading-7 text-subtle" /></section>)}</div>}
+        {sections.slice(2).map((section, index) => <section key={index} className="mt-14 rounded-3xl bg-muted p-8 sm:p-12"><h2 className="text-2xl font-semibold">{section.title}</h2><Rich html={section.html} className="mt-8 text-sm leading-6 text-subtle [&_li]:m-0! [&_strong]:text-base [&_strong]:text-foreground [&_ul]:grid [&_ul]:list-none [&_ul]:gap-8 [&_ul]:p-0 sm:[&_ul]:grid-cols-2 lg:[&_ul]:grid-cols-4" /></section>)}
         <div className="mt-12 flex flex-wrap gap-3"><Link href="/contact" className="btn btn-primary">Talk to us</Link><Link href="/products" className="btn btn-outline">Browse products</Link></div>
       </div>
     </main>

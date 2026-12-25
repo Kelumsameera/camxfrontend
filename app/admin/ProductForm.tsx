@@ -1,6 +1,5 @@
 "use client";
 
-import axios from "axios";
 import { Trash2, Upload } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { send } from "@/lib/admin";
+import { uploadImage } from "@/lib/media";
 import { flattenCategories } from "@/lib/categories";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { isRemoteUnknown, safeImage, type CategoryNode, type Product } from "@/lib/shop";
@@ -36,13 +36,6 @@ function read(product?: AdminProduct) {
 }
 const readRows = (product?: AdminProduct): Row[] => (product?.variants || []).map((item) => ({ sku: item.sku, name: item.name, price: text(item.price), labelPrice: item.labelPrice ? text(item.labelPrice) : "", stock: text(item.stock), image: item.image || "" }));
 
-async function uploadImage(file: File): Promise<string> {
-  const body = new FormData();
-  body.append("file", file);
-  body.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "");
-  return (await axios.post(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, body)).data.secure_url;
-}
-
 export default function ProductForm({ product }: { product?: AdminProduct }) {
   const router = useRouter();
   const categories = useApi<CategoryNode[]>("/api/categories/tree");
@@ -65,7 +58,7 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
     setBusy("Uploading images…");
     for (const file of files) {
       if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) { toast.error(`${file.name} is not an image under 10 MB.`); continue; }
-      try { const url = await uploadImage(file); setImages((current) => [...current, url]); } catch { toast.error(`Unable to upload ${file.name}.`); }
+      try { const { url } = await uploadImage(file, form.name); setImages((current) => [...current, url]); } catch { toast.error(`Unable to upload ${file.name}.`); }
     }
     setBusy("");
   }
