@@ -6,7 +6,7 @@ The CAMX.lk shop and admin: Next.js 16, React 19, TypeScript, Tailwind CSS 4. It
 
 ```bash
 npm install
-cp .env.example .env    # set NEXT_PUBLIC_API_BASE=http://localhost:5000
+cp .env.example .env    # the defaults fit a local backend
 npm run dev             # http://localhost:3000
 ```
 
@@ -16,7 +16,10 @@ npm run dev             # http://localhost:3000
 npm test
 npm run lint
 npm run build
+npm run test:e2e        # after a build; needs ../camx-backend and its local database (npm run db:local)
 ```
+
+The browser tests start their own API and shop on ports 5100 and 3100 with a database that is emptied on every run (`camx_e2e_dev`). Set `E2E_CHANNEL=chrome` to use the installed Chrome.
 
 ## Documents
 

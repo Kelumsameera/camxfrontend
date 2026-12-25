@@ -4,8 +4,8 @@
 | --- | --- |
 | Cash on delivery | Working. An admin records the cash when it is collected |
 | Bank transfer | Working once `BANK_NAME`, `BANK_ACCOUNT_NAME`, `BANK_ACCOUNT_NUMBER` and `BANK_BRANCH` are set |
-| Till sale (cash) | Working, admin only |
-| PayHere (cards) | Written, off by default, never tested with PayHere itself |
+| Till sale (cash, or a separate card machine) | Working, needs an open till |
+| PayHere (cards) | Written, off by default. Callbacks, duplicates, late messages and refunds are tested with simulated messages, never with PayHere itself |
 | WEBXPAY | Not implemented |
 
 ## Rules the server enforces
@@ -15,7 +15,7 @@
 - A bank transfer is paid only after an admin approves it with the amount seen on the statement. A reference can be used once.
 - Card details never reach CAMX servers; customers enter them on PayHere's page.
 - A PayHere order becomes paid only through a correctly signed server callback for the exact amount and currency. Returning to the site proves nothing. Unpaid card orders are cancelled and restocked after an hour.
-- Refunds are recorded in CAMX; the money is returned by hand.
+- Every payment, refund and chargeback is kept in a ledger. A refund is requested, approved, and then either sent through PayHere (needs `PAYHERE_APP_ID` and `PAYHERE_APP_SECRET`) or recorded with its bank reference. It can never exceed what was paid.
 
 ## Turning PayHere on
 
