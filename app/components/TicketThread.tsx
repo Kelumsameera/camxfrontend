@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { dateTime } from "@/lib/admin";
 import { apiUrl } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { FILE_TYPES, fileProblem, ticketPath, type Ticket } from "@/lib/support";
+import { FILE_TYPES, fileProblem, ticketPath, type SavedReply, type Ticket } from "@/lib/support";
 
 export async function uploadFiles(number: string, key: string, files: File[]): Promise<Ticket | null> {
   let ticket: Ticket | null = null;
@@ -23,7 +23,7 @@ export function FilePicker({ files, onChange }: { files: File[]; onChange: (file
     {files.length > 0 && <ul className="mt-2 text-sm">{files.map((file, index) => <li key={index} className="flex items-center gap-3"><span className="min-w-0 truncate">{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} onClick={() => onChange(files.filter((_, at) => at !== index))} className="link min-h-10">Remove</button></li>)}</ul>}</div>;
 }
 
-export default function TicketThread({ ticket, secret = "", staff = false, onChange }: { ticket: Ticket; secret?: string; staff?: boolean; onChange: (ticket: Ticket) => void }) {
+export default function TicketThread({ ticket, secret = "", staff = false, replies = [], onChange }: { ticket: Ticket; secret?: string; staff?: boolean; replies?: SavedReply[]; onChange: (ticket: Ticket) => void }) {
   const [message, setMessage] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [internal, setInternal] = useState(false);
@@ -52,7 +52,7 @@ export default function TicketThread({ ticket, secret = "", staff = false, onCha
           ? <img src={href} alt={file.name} loading="lazy" className="size-28 rounded-xl border border-border bg-white object-cover" /> : <><FileText size={18} aria-hidden />{file.name}</>}</a></li>; })}</ul>}
       </li>; })}</ol>
       {ticket.status === "closed" ? <p className="mt-6 text-subtle">This request is closed.</p> : (
-        <form onSubmit={reply} className="mt-8 space-y-4"><label className="field-label">{staff ? "Answer" : "Add a message"}<textarea ref={box} required maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} className="field mt-1.5" /></label>
+        <form onSubmit={reply} className="mt-8 space-y-4">{replies.length > 0 && <label className="field-label">Saved answer<select value="" onChange={(event) => { setMessage((text) => [text.trim(), replies[Number(event.target.value)].body].filter(Boolean).join("\n\n")); box.current?.focus(); }} className="field mt-1.5"><option value="">Choose</option>{replies.map((entry, index) => <option key={index} value={index}>{entry.title}</option>)}</select></label>}<label className="field-label">{staff ? "Answer" : "Add a message"}<textarea ref={box} required maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} className="field mt-1.5" /></label>
           <FilePicker files={files} onChange={setFiles} />
           {staff && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={internal} onChange={(event) => setInternal(event.target.checked)} className="size-5 accent-secondary" />Internal note, not shown to the customer</label>}
           <button disabled={busy} className="btn btn-primary">{busy ? "Sending…" : internal ? "Save note" : "Send"}</button></form>)}

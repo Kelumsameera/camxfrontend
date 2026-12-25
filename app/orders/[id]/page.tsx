@@ -19,9 +19,12 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { reason, category } = Object.fromEntries(new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const { reason, category } = Object.fromEntries(form);
+    const items = order!.items.map((item, index) => ({ productId: item.productId, variantSku: item.variantSku || "", quantity: Number(form.get(`quantity-${index}`) ?? 0) })).filter((item) => item.quantity > 0);
+    if (action === "return" && !items.length) return void toast.error("Choose what you are returning.");
     setBusy(true);
-    try { const { data } = await axios.post(apiUrl(`/api/orders/${id}/${action}`), action === "return" ? { reason, category } : {}, { headers: buildApiHeaders() }); toast.success(data.message || "Return requested. You can follow it under Support."); setAction(null); await reload(); }
+    try { const { data } = await axios.post(apiUrl(`/api/orders/${id}/${action}`), action === "return" ? { reason, category, items } : {}, { headers: buildApiHeaders() }); toast.success(data.message || "Return requested. You can follow it under Support."); setAction(null); await reload(); }
     catch (problem) { toast.error(errorMessage(problem, "Unable to update this order.")); }
     finally { setBusy(false); }
   }
@@ -44,7 +47,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             {action && (
               <form onSubmit={submit} className="panel mt-6 p-6 print:hidden">
                 <h2 className="text-lg font-semibold">{action === "cancel" ? "Cancel this order?" : "Request a return"}</h2>
-                {action === "cancel" ? <p className="mt-2 text-subtle">This cannot be undone.{order.paymentMethod === "BANK_TRANSFER" && " If you have already transferred the money, contact us about the refund."}</p> : <><label className="field-label mt-4">Why are you returning it?<select name="category" className="field mt-1.5">{Object.entries(REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="field-label mt-4">Tell us more<textarea name="reason" required minLength={5} maxLength={500} className="field mt-1.5" /></label></>}
+                {action === "cancel" ? <p className="mt-2 text-subtle">This cannot be undone.{order.paymentMethod === "BANK_TRANSFER" && " If you have already transferred the money, contact us about the refund."}</p> : <><fieldset className="mt-4"><legend className="field-label">What are you returning?</legend><ul className="mt-2 space-y-2">{order.items.map((item, index) => { const max = item.quantity - (item.restockedQuantity || 0); const name = [item.name, item.variantName].filter(Boolean).join(", "); return <li key={index} className="flex items-center justify-between gap-4"><span className="min-w-0">{name}</span><select name={`quantity-${index}`} aria-label={`Quantity of ${name}`} defaultValue={max} className="field w-24 shrink-0">{Array.from({ length: max + 1 }, (_, amount) => <option key={amount}>{amount}</option>)}</select></li>; })}</ul></fieldset><label className="field-label mt-4">Why are you returning it?<select name="category" className="field mt-1.5">{Object.entries(REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="field-label mt-4">Tell us more<textarea name="reason" required minLength={5} maxLength={500} className="field mt-1.5" /></label></>}
                 <div className="mt-5 flex flex-wrap gap-3"><button disabled={busy} className={`btn ${action === "cancel" ? "btn-danger" : "btn-primary"}`}>{busy ? "Please wait…" : action === "cancel" ? "Cancel order" : "Send request"}</button><button type="button" onClick={() => setAction(null)} className="btn btn-outline">Go back</button></div>
               </form>
             )}

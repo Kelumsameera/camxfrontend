@@ -13,7 +13,7 @@ import { AdminPage, Badge, DataTable, LoadState, Pager, Tabs } from "../ui";
 
 type View = "all" | "low" | "out" | "history";
 type Entry = { _id: string; productId: string; productName: string; variantSku: string; location?: string; change: number; reason: string; orderId: string | null; reference?: string; actorEmail: string | null; createdAt: string };
-const REASONS: Record<string, string> = { order: "Sold", cancelled: "Order cancelled", returned: "Returned", refunded: "Refunded", adjustment: "Changed by admin", created: "Product added", bundle: "Bundle packed", preorder: "Pre-order sent", received: "Received from supplier", damaged: "Damaged", supplier_return: "Sent back to supplier", transfer_out: "Sent to another location", transfer_in: "Arrived from another location" };
+const REASONS: Record<string, string> = { order: "Sold", cancelled: "Order cancelled", returned: "Returned", refunded: "Refunded", adjustment: "Changed by admin", created: "Product added", bundle: "Bundle packed", preorder: "Pre-order sent", received: "Received from supplier", damaged: "Damaged", supplier_return: "Sent back to supplier", warranty: "Warranty replacement", transfer_out: "Sent to another location", transfer_in: "Arrived from another location" };
 const isLow = (item: Product) => item.stock > 0 && item.stock <= (item.reorderLevel ?? 5);
 const SIZE = 50;
 

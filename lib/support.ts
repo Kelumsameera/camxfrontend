@@ -5,12 +5,20 @@ export type TicketFile = { id: string; name: string; type: string; size: number 
 export type TicketMessage = { _id: string; from: "customer" | "staff"; author: string; internal?: boolean; body: string; at: string; files: TicketFile[] };
 export type TicketSummary = {
   number: string; type: TicketType; status: TicketStatus; priority?: "normal" | "high"; assignedTo?: string | null; customer: { name: string; email: string; phone: string }; subject: string; orderId: string | null;
-  item: { productId: string; variantSku: string; name: string; serial: string; quantity: number } | null; createdAt: string; lastMessageAt: string;
-  claim: { rma: string | null; stage: Stage; reason?: string; resolution: string; warranty?: "valid" | "ended" | "unknown"; warrantyUntil?: string | null } | null;
+  item: { productId: string; variantSku: string; name: string; serial: string; quantity: number } | null; items?: { productId: string; name: string; quantity: number }[] | null; createdAt: string; lastMessageAt: string;
+  claim: { rma: string | null; stage: Stage; reason?: string; resolution: string; warranty?: "valid" | "ended" | "unknown"; warrantyUntil?: string | null; replacement?: { serial?: string; location?: string } } | null;
 };
 export type Ticket = TicketSummary & { messages: TicketMessage[]; history?: { event: string; actorEmail: string; at: string }[]; key?: string };
 
 export const TICKET_TYPES: Record<TicketType, string> = { question: "Question", order: "Order", technical: "Technical help", return: "Return", warranty: "Warranty claim" };
+export type SavedReply = { title: string; body: string };
+// "3 hours", "2 days": how long somebody has been waiting.
+export function waitingFor(since: string, now = Date.now()): string {
+  const hours = Math.max(0, Math.floor((now - new Date(since).getTime()) / 3600000));
+  const [amount, unit] = hours < 24 ? [hours, "hour"] : [Math.floor(hours / 24), "day"];
+  return hours < 1 ? "less than an hour" : `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+}
+
 type Tone = "good" | "warn" | "bad" | "plain";
 // The same state reads differently for the two sides of the conversation.
 export const STATUS_CUSTOMER: Record<TicketStatus, { label: string; tone: Tone }> = { open: { label: "We are on it", tone: "warn" }, waiting: { label: "Answered", tone: "good" }, resolved: { label: "Solved", tone: "plain" }, closed: { label: "Closed", tone: "plain" } };

@@ -1,4 +1,4 @@
-export type OrderLine = { productId: string; name: string; variantSku?: string; variantName?: string; quantity: number; unitPrice: number; image?: string; preorder?: boolean; serials?: string[]; warrantyMonths?: number | null; locations?: { location: string; quantity: number }[] };
+export type OrderLine = { productId: string; name: string; variantSku?: string; variantName?: string; quantity: number; unitPrice: number; image?: string; preorder?: boolean; serials?: string[]; warrantyMonths?: number | null; warrantyUntil?: string; restockedQuantity?: number; locations?: { location: string; quantity: number }[] };
 export type Order = {
   location?: string | null; orderId: string; name: string; customerName?: string; email: string; phone?: string; address?: string; city?: string; district?: string; notes?: string;
   status: string; paymentStatus: string; paymentMethod: string; subtotal: number; shipping: number; discountGiven?: number; couponCode?: string | null; total: number;
