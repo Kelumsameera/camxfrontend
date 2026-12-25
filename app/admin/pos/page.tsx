@@ -24,6 +24,7 @@ import { OpenTill, TillModal, TillSummary } from "./TillPanel";
 
 // One sellable thing: a product, or one option of a product.
 type Item = { key: string; productId: string; variantSku?: string; name: string; option: string; price: number; stock: number; image: string; category: string; codes: string[]; trackSerials: boolean };
+const LOADING = "The products are still loading. Scan again in a moment.";
 type PaidOrder = Order & { customerPhone?: string; discountPercent?: number };
 
 const itemsOf = (product: Product): Item[] => {
@@ -86,9 +87,10 @@ export default function PosPage() {
   const add = (item: Item) => setQuantity(item, (cart[item.key] || 0) + 1);
   const withCode = (code: string) => items?.find((item) => item.codes.some((value) => sameCode(value, code)));
   // Works while no field is focused; the search field handles its own scans below.
-  useScanner((code) => { if (!till || paid || ended) return; const match = withCode(code); if (match) add(match); else toast.error(`No product here has the code ${code}.`); });
+  useScanner((code) => { if (!till || paid || ended) return; if (!items) return void toast.error(LOADING); const match = withCode(code); if (match) add(match); else toast.error(`No product here has the code ${code}.`); });
   function scan(event: FormEvent) {
     event.preventDefault();
+    if (!items) return toast.error(LOADING);
     const code = search.trim();
     const match = withCode(code) || (shown.length === 1 ? shown[0] : undefined);
     if (!code || !match) return toast.error("No product has that code.");

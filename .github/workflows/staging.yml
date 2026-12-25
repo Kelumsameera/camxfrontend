@@ -1,0 +1,27 @@
+name: Check a deployed shop
+# Started by hand after deploying to staging. It only reads public pages.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Address of the shop, e.g. https://staging.example.lk
+        required: true
+      api:
+        description: Address of the API (optional)
+        required: false
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/smoke.mjs "$SITE" ${API:+"$API"}
+        env:
+          SITE: ${{ inputs.site }}
+          API: ${{ inputs.api }}
+          SMOKE_HEADERS: ${{ secrets.STAGING_SMOKE_HEADERS }} # Optional JSON, for a host with access protection.

@@ -2,14 +2,17 @@
 
 Last updated: 25 December 2026. Covers both repositories, `camxfrontend` and `camx-backend`, on the branch `feat/production-store`.
 
-**The shop is not production-ready yet.** The code is complete for the areas below, but email, Google sign-in, PayHere and the hosting itself have never been tried with the real services, and some business details are missing. See "Before going live".
+**The shop is not production-ready yet.** The code is complete for the areas below, but no email has ever been delivered, the live hosting is switched off, and some business details are missing. See "Before going live".
 
 What the words mean:
 
 - **Implemented and verified**: exercised on this machine against disposable local databases, by API tests or in a real Chrome browser. Nothing has been verified in production.
 - **Implemented, not verified**: the code exists, but the part named was never tried for real.
+- **Confirmed by the owner**: the owner reports that it works with the real service. The automated checks here use simulated messages.
 
 ## Implemented and verified
+
+Last run on 25 December 2026: 130 API tests, 36 unit tests and 32 browser tests pass, with the type check, lint and production build. The browser tests were run in parts, not in one uninterrupted run.
 
 | Area | How |
 | --- | --- |
@@ -26,28 +29,35 @@ What the words mean:
 | Suppliers, purchase orders, goods received, average cost, stock value | API and browser tests |
 | Stock adjustments with approval, movement history, serial numbers, barcode labels | API and browser tests |
 | Tills: opening cash, sale by barcode and serial, cash and card totals, closing with difference, reports | API and browser tests |
+| Branches and warehouses: stock per location, transfers with missing goods, a till per branch that sells only its own stock, reports per branch. The online shop sells the stock of all locations together | API tests, including simultaneous sales; transfer and branch sale in the browser |
+| PC builder: compares socket, memory, slots, sizes and power from the specifications staff entered. A missing specification is shown as "Not confirmed" | API and browser tests with invented parts. Hidden until categories are chosen in Admin > PC builder |
+| Barcode scanning in the till without clicking a field first, UPC and EAN forms, exact scans in every product search | Unit and browser tests with simulated key presses |
 | Receipt (58 or 80 mm) and A4 invoice | Print view and PDF checked |
-| Support tickets, private attachments, warranty claims, return numbers, returns with restock | API and browser tests |
+| Receipts sent straight to an ESC/POS printer, with cash drawer, cut, barcode, and Sinhala text as a picture | The bytes were checked by unit tests and in the browser with a simulated USB printer |
+| Business details on invoices, alert address and return period in Admin > Settings | API and browser tests |
+| Support tickets, private attachments, warranty claims, return numbers, returns with restock, waiting times, saved answers | API and browser tests |
+| Returning part of an order; a warranty replacement taken from stock, which keeps the original warranty date | API tests |
+| Picture and video upload to the configured Cloudinary account, and delivery of both files | One real upload of each on 25 December 2026. The product page and form were tested in the browser with a simulated answer |
 | Consent for statistics and advertising separately; nothing loads before it; withdrawal | Browser, with every request to Google and Meta intercepted |
 | GA4 shop events, Google Ads conversion, Meta Pixel events; one purchase per order; no personal data | Browser, by reading what would have been sent |
 | Campaign attribution on orders | API and browser tests |
 | Product, option, breadcrumb and shop structured data; sitemap; canonical links; product feed | Unit and browser tests |
-| Layout at 375, 768, 1280 and 1920 px, and automated WCAG 2.2 A/AA rules in light and dark, on 16 shop and 20 admin pages | Browser. Automated rules do not find everything; no screen reader test was done |
+| Layout at 375, 768, 1280 and 1920 px, and automated WCAG 2.2 A/AA rules in light and dark, on 16 shop and 24 admin pages | Browser. Automated rules do not find everything; no screen reader test was done |
 | Structured logs, health addresses, configuration check | API tests |
 
 ## Implemented, not verified
 
 | Area | What is missing |
 | --- | --- |
-| Google sign-in | `GOOGLE_CLIENT_ID`, and a person who completes Google's window. All server checks are tested with self-made tokens |
-| Sending email | A mail account. No message has ever been delivered |
-| PayHere payments and refunds | Sandbox credentials and a public callback address |
+| Google sign-in | **Confirmed by the owner.** Its code and settings were not changed; all server checks pass with self-made tokens |
+| Sending email | A mail account. The full SMTP conversation was tested against a local mail server, but no message has ever reached a mailbox. `npm run check:mail` or Admin > Emails tests the account once it is set |
+| PayHere payments | **Confirmed by the owner.** Unchanged; tests use simulated PayHere messages. No real payment or refund was made here |
+| Refunds through PayHere | Business app keys (`PAYHERE_APP_ID`, `PAYHERE_APP_SECRET`) |
 | Google and Meta tags | Real account numbers. Reports in Google and Meta were never seen |
 | Merchant Center and Search Console | Submitting `/feed.xml` and `/sitemap.xml` |
-| Receipt printer, label printer, barcode scanner | The devices. A scanner that types like a keyboard is expected to work |
-| Picture upload to Cloudinary | Not tried in this version |
+| Receipt printer, cash drawer, label printer, barcode scanner | The devices. No physical device was ever connected |
 | CI on GitHub | The workflows were rewritten and the same commands pass here, but GitHub has not run them: the account has a billing lock |
-| Staging | Configuration and rules exist; no staging host has been set up |
+| Staging | Configuration, rules and an automatic check (`npm run smoke`) exist; no staging host has been set up |
 
 ## Partly implemented
 
@@ -58,9 +68,8 @@ What the words mean:
 
 ## Not implemented
 
-- Stock per branch or warehouse. The shop has one stock figure per product.
-- PC builder. The catalogue has no computer parts.
-- WEBXPAY.
+- WEBXPAY and other payment providers: left out on purpose.
+- Scanning with a phone camera.
 
 ## Before going live
 
@@ -68,9 +77,10 @@ What the words mean:
 | --- | --- |
 | Databases isolated | Done |
 | Secure sessions, two-step sign-in for staff | Done |
-| Google sign-in end to end | **Waiting for the client ID and one manual sign-in** |
+| Hosting | **https://camx.lk answered "402 Payment required, DEPLOYMENT_DISABLED" on 25 December 2026.** The owner has to settle the Vercel account |
+| Google sign-in end to end | Confirmed by the owner |
 | Email | **Waiting for a mail account** |
-| Card payments | **Waiting for PayHere sandbox credentials.** Can stay off |
+| Card payments | Confirmed by the owner |
 | Checkout, stock, refunds, content, till | Done |
 | Tests pass | Done on this machine |
 | Tests run in CI | **Blocked by the GitHub billing lock** |
@@ -84,7 +94,7 @@ What the words mean:
 
 ## Performance
 
-Production build on a development machine, sample data, simulated phone (390 px, 4x slower CPU, 1.6 Mbps, 150 ms latency), one run each. Laboratory numbers, not real visitors.
+Measured before the additions of phase 3 and not repeated since. Production build on a development machine, sample data, simulated phone (390 px, 4x slower CPU, 1.6 Mbps, 150 ms latency), one run each. Laboratory numbers, not real visitors.
 
 | Page | Largest contentful paint | Layout shift | Transferred |
 | --- | --- | --- | --- |
@@ -94,4 +104,4 @@ Production build on a development machine, sample data, simulated phone (390 px,
 
 ## Dependency advisories
 
-Frontend: none. Backend: 7 moderate findings from two packages, `glob` and `minimatch`. They come in through `nodemon` (development only) and Google's analytics client, and neither handles anything a visitor sends. The offered fix is a breaking change.
+None in either repository (`npm audit`, 25 December 2026). The seven moderate backend findings were removed: `nodemon` was replaced by Node's own `--watch`, and Google's analytics client was updated to version 7.

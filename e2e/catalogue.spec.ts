@@ -20,7 +20,7 @@ test("staff fill in details from a template and shoppers see them", async ({ bro
   await admin.getByLabel("Condition").selectOption("new");
   await admin.getByLabel("Warranty (months)").fill("24");
   await admin.getByRole("button", { name: "Add a YouTube video" }).click();
-  await admin.getByLabel("YouTube address 1").fill("https://www.youtube.com/watch?v=abcdefghijk");
+  await admin.getByLabel("Video address 1").fill("https://www.youtube.com/watch?v=abcdefghijk");
   await admin.getByRole("button", { name: "Save changes" }).click();
   await admin.waitForURL("**/admin/products");
   await admin.context().close();

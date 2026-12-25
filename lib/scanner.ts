@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const MAX_GAP = 50; // Milliseconds between two keys. Scanners need 1 to 20, people about 100 or more.
+const MAX_GAP = 80; // Milliseconds between two keys. Scanners need 1 to 50, people about 100 or more.
 const MIN_LENGTH = 4;
 
 // Barcode scanners act as keyboards: they type the code very fast and finish with Enter.

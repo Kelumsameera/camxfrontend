@@ -7,8 +7,9 @@ Nothing in this repository deploys by itself. Every step below needs the owner's
 1. Back up the production database and prove the backup restores: `camx-backend/docs/DATABASE.md`.
 2. The database must be a replica set (every Atlas cluster is). Checkout uses transactions.
 3. **Set `NODE_ENV=production` on the backend host.** Without it the server looks for a local database and stops.
-4. Preview and then create the new indexes: `npm run db:migrate -- --env production`, and again with `--apply --confirm <database>`. It never changes documents or drops anything.
-5. Run `npm run check:env` on the backend host. It lists what is missing without printing values.
+4. Use new secrets for this release: a new database password, a new random `SECRET_KEY` (32 or more characters) and new keys for connected services. Switch the old ones off.
+5. Preview and then create the new indexes: `npm run db:migrate -- --env production`, and again with `--apply --confirm <database>`. It never changes documents or drops anything.
+6. Run `npm run check:env` on the backend host. It lists what is missing without printing values.
 
 Existing customers and their roles are kept. Everyone has to sign in once more, because the old browser tokens are no longer accepted. Staff are asked to set up two-step sign-in the first time.
 
@@ -23,7 +24,7 @@ Frontend:
 | `API_BASE_URL` | HTTPS address of the backend. Read when the server runs, never sent to browsers |
 | `STOREFRONT_KEY` | Same value as on the backend. Without it all visitors share one rate limit |
 | `NEXT_PUBLIC_SITE_URL` | Canonical links, sitemap, feed |
-| `NEXT_PUBLIC_CLOUDINARY_*` | Picture upload in admin |
+| `NEXT_PUBLIC_CLOUDINARY_*` | Picture and video upload in admin |
 
 `NEXT_PUBLIC_*` values are fixed at build time, so rebuild after changing one. Page data is also read during the build, so the backend must be running then.
 
@@ -42,6 +43,14 @@ A copy of the shop where everything can be tried. It uses the same code with the
 | Backend `STORE_URL`, `CORS_ALLOWED_ORIGINS` | The staging shop's address |
 | Frontend `API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` | The staging addresses |
 
+After deploying, check it from any computer. The command only reads public pages:
+
+```bash
+npm run smoke -- https://staging.example.lk https://api-staging.example.lk
+```
+
+The GitHub workflow "Check a deployed shop" does the same. It can check the live site too.
+
 Protect the staging shop with the host's password or access protection, so it is not indexed.
 
 Use its own secrets, never the production ones. Do not copy customer data into staging.
@@ -59,7 +68,11 @@ npm ci && npm run build && npm start
 
 Between the two steps the old frontend cannot sign anyone in, because it still expects a browser token. Do both in one short maintenance window.
 
-Then check: home page, one product, sign-in, a cash on delivery test order (cancel it afterwards), `/admin`, and one email arriving.
+Then run `npm run smoke -- https://camx.lk`, and check by hand: sign-in, sign-in with Google, a cash on delivery test order (cancel it afterwards), `/admin`, and one email arriving (`npm run check:mail` on the backend).
+
+## Branches
+
+Nothing has to be migrated. All existing stock belongs to the main store until goods are sent elsewhere with a transfer (Admin > Branches, Admin > Transfers).
 
 ## Watching it
 
@@ -71,5 +84,5 @@ Then check: home page, one product, sign-in, a cash on delivery test order (canc
 ## Rollback
 
 1. Redeploy the previous frontend version, then the previous backend version, one directly after the other.
-2. The database can stay as it is: new fields and collections are ignored by the old code. The old admin does not know the newer order statuses, pre-orders, or open tills, so finish or note those first. Stock changed by the new version stays correct.
+2. The database can stay as it is: new fields and collections are ignored by the old code. The old admin does not know the newer order statuses, pre-orders, or open tills, so finish or note those first. Total stock stays correct, but the old version knows no branches: bring goods back to the main store with transfers first.
 3. Restore a backup only if data is damaged. It removes every order placed since.

@@ -43,6 +43,7 @@ test("a till is opened, sells by barcode and serial, prints and is reconciled", 
   await page.getByLabel("Cash in the drawer (LKR)").fill("1000");
   await page.getByRole("button", { name: "Open till" }).click();
   const scan = page.getByLabel("Search or scan");
+  await expect(page.getByRole("button", { name: /^Sample product 6/ })).toBeVisible();
   await scan.fill("200000000006");
   await scan.press("Enter");
   await page.getByLabel("Cash received").fill("20000");

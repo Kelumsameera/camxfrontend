@@ -4,7 +4,7 @@ import { ADMIN, addToCart, expect, test } from "./helpers";
 
 const SIZES = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }];
 const SHOP = ["/", "/products", "/products/SAMPLE-1", "/products/SAMPLE-11", "/compare", "/services", "/cart", "/checkout", "/quote", "/support", "/contact", "/faq", "/login", "/register", "/track-order", "/privacy-policy"];
-const ADMIN_PAGES = ["", "/orders", "/products", "/products/SAMPLE-1", "/inventory", "/inventory/adjustments", "/inventory/serials", "/inventory/labels", "/inventory/locations", "/inventory/transfers", "/purchasing", "/pos", "/pos/report", "/quotes", "/support", "/payments", "/customers", "/content", "/content/home", "/emails", "/settings", "/analytics"];
+const ADMIN_PAGES = ["", "/orders", "/products", "/products/SAMPLE-1", "/inventory", "/inventory/adjustments", "/inventory/serials", "/inventory/labels", "/inventory/locations", "/inventory/transfers", "/purchasing", "/pos", "/pos/report", "/pc-builder", "/support/replies", "/quotes", "/support", "/payments", "/customers", "/content", "/content/home", "/emails", "/settings", "/analytics"];
 
 // Runs over a list of pages and names every problem, so one run shows all of them.
 async function inspect(page: Page, paths: string[]) {

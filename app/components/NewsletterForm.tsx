@@ -19,7 +19,7 @@ export default function NewsletterForm() {
   return (
     <form onSubmit={submit}>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <input type="email" required maxLength={254} autoComplete="email" aria-label="Email address" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} className="h-12 min-w-0 flex-1 rounded-full border border-white/20 bg-white/5 px-5 text-sm text-white placeholder:text-slate-400" />
+        <input type="email" required maxLength={254} autoComplete="email" aria-label="Email address" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} className="h-12 min-w-0 shrink-0 rounded-full sm:flex-1 sm:shrink border border-white/20 bg-white/5 px-5 text-sm text-white placeholder:text-slate-400" />
         <button disabled={saving} className="btn h-12 bg-white text-[#0b1220] hover:bg-slate-200">{saving ? "Subscribing…" : "Subscribe"}</button>
       </div>
       <p role="status" className="mt-2 min-h-5 text-sm">{message}</p>

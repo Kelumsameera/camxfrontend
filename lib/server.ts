@@ -53,11 +53,12 @@ export const getHomeReviews = () => read<HomeReview[]>("/api/reviews/featured", 
 export const getFacets = () => read<Facets>("/api/products/facets", { brands: [], minPrice: 0, maxPrice: 0 });
 export const getProductPage = (query: URLSearchParams) => read<ProductPage | null>(`/api/products?${query}`, null);
 
-export async function getAllProducts(): Promise<Product[]> {
+// null = the API could not answer, which must not look like a shop without products.
+export async function getAllProducts(): Promise<Product[] | null> {
   const products: Product[] = [];
   for (let page = 1; ; page += 1) {
     const result = await getProductPage(new URLSearchParams({ paginated: "true", limit: "100", page: String(page) }));
-    if (!result) return products;
+    if (!result) return null;
     products.push(...result.products);
     if (page >= result.totalPages) return products;
   }
